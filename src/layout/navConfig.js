@@ -12,3 +12,6 @@ export const SECONDARY_NAV = [
   { to: "/cuentas", label: "Cuentas", icon: Wallet },
   { to: "/configuracion", label: "Configuración", icon: Settings },
 ];
+
+// Barra inferior del móvil: Inicio va al centro, destacado.
+export const MOBILE_NAV = [MAIN_NAV[1], MAIN_NAV[2], MAIN_NAV[0], MAIN_NAV[3], MAIN_NAV[4]];

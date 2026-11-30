@@ -26,6 +26,12 @@ export default function Movimientos() {
   // Al cerrar, quitamos ?nuevo= para que recargar la página no vuelva a abrir el formulario.
   function cerrarNuevo() { setModalOpen(false); if (params.get("nuevo")) setParams({}, { replace: true }); }
 
+  const grouped = orden === "reciente" || orden === "antiguo";
+  function eliminar(transaction) {
+    if (!window.confirm(`¿Eliminar “${transaction.description}”? El saldo de la cuenta se actualizará.`)) return false;
+    dispatch({ type: "DELETE_TRANSACTION", payload: transaction.id });
+    return true;
+  }
   function abrirNuevo(tipo) { setMovementType(tipo); setModalOpen(true); }
   const movimientosFiltrados = useMemo(() => {
     let list = [...state.transactions];
@@ -46,7 +52,7 @@ export default function Movimientos() {
             <Input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar descripción" className="w-full pl-9" />
           </label>
           <Button variant="secondary" aria-expanded={filtersOpen} aria-controls="movement-filters" onClick={() => setFiltersOpen((open) => !open)}>
-            <SlidersHorizontal size={16} aria-hidden="true" />Filtros{activeFilters ? <span className="ml-0.5 rounded-full bg-teal text-paper text-xs min-w-5 h-5 px-1.5 grid place-items-center">{activeFilters}</span> : null}
+            <SlidersHorizontal size={16} aria-hidden="true" />Filtros{activeFilters ? <span className="ml-0.5 rounded-full bg-brand text-on-brand text-xs min-w-5 h-5 px-1.5 grid place-items-center">{activeFilters}</span> : null}
           </Button>
         </div>
         <div id="movement-filters" className={`${filtersOpen ? "grid" : "hidden"} sm:grid sm:grid-cols-4 gap-3 mt-3 sm:mt-0`}>
@@ -58,12 +64,12 @@ export default function Movimientos() {
       </Card>
       {movimientosFiltrados.length === 0
         ? <EmptyMovements filtered={state.transactions.length > 0} onClear={() => { setBusqueda(""); setFiltroCategoria("todas"); setFiltroCuenta("todas"); }} onNew={() => abrirNuevo("gasto")} />
-        : <Card className="!py-2">{(orden === "reciente" || orden === "antiguo" ? groupByDay(movimientosFiltrados) : [{ key: "all", items: movimientosFiltrados }]).map((group) => <section key={group.key} aria-label={group.label} className="stagger">
+        : <Card className="!py-2">{(grouped ? groupByDay(movimientosFiltrados) : [{ key: "all", items: movimientosFiltrados }]).map((group) => <section key={group.key} aria-label={group.label} className="stagger">
             {group.label ? <div className="sticky top-[52px] md:top-0 z-10 -mx-5 px-5 py-2 bg-paper/95 backdrop-blur flex items-center justify-between border-b border-line/70 first:mt-0 mt-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft first-letter:uppercase">{group.label}</h2><span className={`text-xs tabular-nums ${group.net >= 0 ? "text-teal" : "text-ink-soft"}`}>{group.net >= 0 ? "+" : "−"} {fmtBs(Math.abs(group.net), state.profile.currency)}</span></div> : null}
-            {group.items.map((transaction) => <TransactionItem key={transaction.id} tx={transaction} categoryName={state.categories.find((category) => category.id === transaction.category)?.name || (transaction.type === "ajuste" ? "Ajuste de saldo" : transaction.category)} accountName={state.accounts.find((account) => account.id === transaction.accountId)?.name || "Cuenta eliminada"} currency={state.profile.currency} onEdit={!transaction.generated ? () => setEditing(transaction) : null} onDelete={!transaction.generated ? () => { if (window.confirm(`¿Eliminar “${transaction.description}”? El saldo de la cuenta se actualizará.`)) dispatch({ type: "DELETE_TRANSACTION", payload: transaction.id }); } : null} />)}
+            {group.items.map((transaction) => <TransactionItem key={transaction.id} tx={transaction} showDate={!grouped} category={state.categories.find((category) => category.id === transaction.category)} categoryName={state.categories.find((category) => category.id === transaction.category)?.name || (transaction.type === "ajuste" ? "Ajuste de saldo" : transaction.category)} accountName={state.accounts.find((account) => account.id === transaction.accountId)?.name || "Cuenta eliminada"} currency={state.profile.currency} onEdit={!transaction.generated ? () => setEditing(transaction) : null} onDelete={!transaction.generated ? () => eliminar(transaction) : null} />)}
           </section>)}</Card>}
       <Modal open={modalOpen} onClose={cerrarNuevo} title={movementType === "ingreso" ? "Nuevo ingreso" : "Nuevo gasto"}><TransactionForm key={movementType} initialType={movementType} onSuccess={cerrarNuevo} /></Modal>
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Editar ${editing?.description || "movimiento"}`}><TransactionForm key={editing?.id} transaction={editing} onSuccess={() => setEditing(null)} /></Modal>
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Editar ${editing?.description || "movimiento"}`}><TransactionForm key={editing?.id} transaction={editing} onSuccess={() => setEditing(null)} />{editing ? <div className="mt-3 border-t border-line pt-3"><Button variant="ghost" className="w-full text-brick hover:text-brick" onClick={() => { if (eliminar(editing)) setEditing(null); }}><Trash2 size={16} aria-hidden="true" />Eliminar movimiento</Button></div> : null}</Modal>
       <Modal open={recurringOpen} onClose={() => setRecurringOpen(false)} title="Ingresos y gastos recurrentes"><RecurringManager /></Modal>
       <SectionGuide section="movements" />
     </div>

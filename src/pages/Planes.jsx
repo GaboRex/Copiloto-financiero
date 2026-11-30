@@ -205,7 +205,7 @@ function FondoEmergencia() {
           <span>Ahorro actual: {fmtBs(current, currency)}</span>
           <span className="text-ink-soft">{fmtPct(progresoPct)}</span>
         </div>
-        <ProgressBar value={progresoPct * 100} color="#1F5C56" />
+        <ProgressBar value={progresoPct * 100} color="rgb(var(--teal))" />
       </div>
 
 

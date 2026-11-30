@@ -181,7 +181,9 @@ test("Cuentas está en la navegación visible y enlazada desde Inicio", async ()
   const navigation = await readFile(new URL("../src/layout/navConfig.js", import.meta.url), "utf8");
   const home = await readFile(new URL("../src/pages/Inicio.jsx", import.meta.url), "utf8");
   assert.match(desktop, /MAIN_NAV/);
-  assert.match(mobile, /MAIN_NAV/);
+  // La barra móvil usa MOBILE_NAV: el mismo menú principal, con Inicio al centro.
+  assert.match(mobile, /MOBILE_NAV/);
+  assert.match(navigation, /MOBILE_NAV = \[MAIN_NAV/);
   assert.match(navigation, /\/cuentas/);
   assert.match(home, /Ver y editar cuentas/);
   const shell = await readFile(new URL("../src/layout/AppShell.jsx", import.meta.url), "utf8");

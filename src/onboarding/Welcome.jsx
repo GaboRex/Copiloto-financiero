@@ -15,7 +15,7 @@ export function Welcome({ onStart }) {
         <div className="relative grid place-items-center mb-7 h-28 w-28">
           <span aria-hidden="true" className="absolute h-28 w-28 rounded-full border border-teal/15" />
           <span aria-hidden="true" className="absolute h-20 w-20 rounded-full border border-teal/25" />
-          <span className="relative w-14 h-14 rounded-full bg-teal text-paper flex items-center justify-center shadow-card">
+          <span className="relative w-14 h-14 rounded-full bg-brand text-on-brand flex items-center justify-center shadow-card">
             <Compass size={26} aria-hidden="true" />
           </span>
         </div>

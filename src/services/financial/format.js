@@ -43,6 +43,20 @@ export function fmtFecha(date) {
   return new Intl.DateTimeFormat("es-BO", { day: "2-digit", month: "short" }).format(d);
 }
 
+// Rango de fechas legible: "1–29 nov", "28 oct – 3 nov" o "28 dic 2026 – 3 ene 2027".
+export function fmtRango(start, end) {
+  const a = parseDate(start);
+  const b = parseDate(end);
+  const month = (d) => new Intl.DateTimeFormat("es-BO", { month: "short" }).format(d).replace(".", "");
+  const sameYear = a.getFullYear() === b.getFullYear();
+  const thisYear = sameYear && a.getFullYear() === new Date().getFullYear();
+  const year = (d) => (thisYear ? "" : ` ${d.getFullYear()}`);
+  if (sameYear && a.getMonth() === b.getMonth()) {
+    return a.getDate() === b.getDate() ? `${a.getDate()} ${month(a)}${year(a)}` : `${a.getDate()}–${b.getDate()} ${month(b)}${year(b)}`;
+  }
+  return `${a.getDate()} ${month(a)}${sameYear ? "" : year(a)} – ${b.getDate()} ${month(b)}${year(b)}`;
+}
+
 export function localDateString(date = new Date()) {
   const d = parseDate(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

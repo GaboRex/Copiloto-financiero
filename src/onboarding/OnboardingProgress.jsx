@@ -12,7 +12,7 @@ export function OnboardingProgress({ current }) {
         const active = index === current;
         return <li key={label} className="flex items-center flex-1 last:flex-none" aria-current={active ? "step" : undefined}>
           <div className="flex flex-col items-center gap-1.5">
-            <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-semibold transition-colors duration-300 ${done ? "bg-teal text-paper" : active ? "bg-paper border-2 border-teal text-teal" : "bg-paper-raised text-ink-soft"}`}>
+            <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-semibold transition-colors duration-300 ${done ? "bg-brand text-on-brand" : active ? "bg-paper border-2 border-teal text-teal" : "bg-paper-raised text-ink-soft"}`}>
               {done ? <Check size={15} aria-hidden="true" className="animate-check-in" /> : index + 1}
             </span>
             <span className={`text-xs ${active ? "text-ink font-medium" : "text-ink-soft"}`}>

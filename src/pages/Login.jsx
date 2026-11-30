@@ -52,9 +52,9 @@ function BotScene({ intent }) {
     {/* Globo de diálogo, centrado sobre el disco para no salirse en pantallas angostas.
         El contenedor posiciona; el hijo anima (así la animación no pisa el translate). */}
     <div aria-hidden="true" className="absolute -top-14 left-1/2 -translate-x-1/2 z-10">
-      <div key={intent} className="bot-bubble relative whitespace-nowrap rounded-2xl bg-white px-4 py-2 text-sm font-medium text-ink shadow-card">
+      <div key={intent} className="bot-bubble relative whitespace-nowrap rounded-2xl bg-white dark:bg-paper-raised dark:ring-1 dark:ring-line px-4 py-2 text-sm font-medium text-ink shadow-card">
         {BUBBLES[intent]}
-        <span className="absolute left-1/2 -bottom-1.5 h-3 w-3 -translate-x-1/2 rotate-45 bg-white" />
+        <span className="absolute left-1/2 -bottom-1.5 h-3 w-3 -translate-x-1/2 rotate-45 bg-white dark:bg-paper-raised" />
       </div>
     </div>
   </div>;
@@ -97,11 +97,11 @@ export default function Login() {
       <p className="mt-2 text-ink-soft text-center lg:text-left">Tu dinero, con claridad.</p>
 
       {auth.error ? <div role="alert" className="mt-5 rounded-lg border border-brick/30 bg-brick/10 p-3 text-sm text-brick">{auth.error}</div> : null}
-      {!auth.configured ? <div role="status" className="mt-5 rounded-lg border border-ochre/40 bg-ochre/10 p-3 text-sm text-[#6E4B17]">El inicio de sesión aún no está configurado. Puedes entrar como invitado.</div> : null}
+      {!auth.configured ? <div role="status" className="mt-5 rounded-lg border border-ochre/40 bg-ochre/10 p-3 text-sm text-ochre-ink">El inicio de sesión aún no está configurado. Puedes entrar como invitado.</div> : null}
 
       <div className="mt-8 flex flex-col gap-3">
         <button type="button" onClick={start} disabled={!auth.configured || working} aria-busy={working} {...react("google")}
-          className="w-full min-h-[54px] inline-flex items-center justify-center gap-3 rounded-2xl bg-white border border-line px-5 text-[0.95rem] font-medium text-ink shadow-[0_1px_2px_rgba(34,48,44,0.08),0_6px_16px_-6px_rgba(34,48,44,0.18)] transition duration-200 hover:-translate-y-0.5 hover:shadow-card active:translate-y-0 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-paper">
+          className="w-full min-h-[54px] inline-flex items-center justify-center gap-3 rounded-2xl bg-white dark:bg-paper-raised border border-line dark:border-line-strong/60 px-5 text-[0.95rem] font-medium text-ink shadow-[0_1px_2px_rgba(34,48,44,0.08),0_6px_16px_-6px_rgba(34,48,44,0.18)] transition duration-200 hover:-translate-y-0.5 hover:shadow-card active:translate-y-0 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-paper">
           {working ? <Loader2 size={20} className="animate-spin text-ink-soft" aria-hidden="true" /> : <GoogleMark />}
           {working ? "Abriendo Google…" : "Continuar con Google"}
         </button>

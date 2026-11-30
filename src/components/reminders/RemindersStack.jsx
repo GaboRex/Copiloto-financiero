@@ -10,8 +10,8 @@ import { useDismissed } from "../../pwa/pwa.js";
 
 const LOOK = {
   payday: { icon: Wallet, tone: "bg-teal/10 text-teal", border: "border-teal/30" },
-  due: { icon: CalendarClock, tone: "bg-ochre/15 text-[#8A5F1E]", border: "border-ochre/40" },
-  budget: { icon: AlertTriangle, tone: "bg-ochre/15 text-[#8A5F1E]", border: "border-ochre/40" },
+  due: { icon: CalendarClock, tone: "bg-ochre/15 text-ochre-ink", border: "border-ochre/40" },
+  budget: { icon: AlertTriangle, tone: "bg-ochre/15 text-ochre-ink", border: "border-ochre/40" },
   inactive: { icon: PenLine, tone: "bg-paper-raised text-ink-soft", border: "border-line" },
   month: { icon: CalendarDays, tone: "bg-paper-raised text-ink-soft", border: "border-line" },
 };

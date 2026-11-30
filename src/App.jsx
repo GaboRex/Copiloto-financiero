@@ -10,7 +10,6 @@ import Cuentas from "./pages/Cuentas.jsx";
 import Planes from "./pages/Planes.jsx";
 import Analisis from "./pages/Analisis.jsx";
 import Copiloto from "./pages/Copiloto.jsx";
-import PuedoComprarlo from "./pages/PuedoComprarlo.jsx";
 import FlujoDeDinero from "./pages/FlujoDeDinero.jsx";
 import Configuracion from "./pages/Configuracion.jsx";
 import Login from "./pages/Login.jsx";
@@ -55,7 +54,7 @@ function ProtectedApplication() {
         <Route path="/planes" element={<Planes />} />
         <Route path="/analisis" element={<Analisis />} />
         <Route path="/copiloto" element={<Copiloto />} />
-        <Route path="/puedo-comprarlo" element={<PuedoComprarlo />} />
+        <Route path="/puedo-comprarlo" element={<Navigate to="/?comprar=1" replace />} />
         <Route path="/flujo-de-dinero" element={<FlujoDeDinero />} />
         <Route path="/configuracion" element={<Configuracion />} />
         <Route path="/onboarding" element={<Navigate to="/" replace />} />

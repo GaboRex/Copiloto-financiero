@@ -9,7 +9,7 @@ import { budgetCoverage, summarizeBudgets } from "../../services/financial/budge
 import { calculateAvailableMoney } from "../../services/financial/calculations.js";
 import { fmtBs } from "../../services/financial/format.js";
 
-const STATUS_COLOR = { ok: "#1F5C56", warning: "#C1892E", over: "#A63D2C" };
+const STATUS_COLOR = { ok: "rgb(var(--teal))", warning: "rgb(var(--ochre))", over: "rgb(var(--brick))" };
 const PERIOD = {
   active: { label: "En curso", level: "positive" },
   upcoming: { label: "Próximo", level: "neutral" },
@@ -101,7 +101,7 @@ function BudgetCard({ summary, currency, onOpen }) {
     <ProgressBar value={Math.min(summary.spent, summary.planned)} max={summary.planned || 1} color={STATUS_COLOR[summary.status]} trackClassName="mt-2" />
     <p className={`mt-2 text-xs ${summary.remaining < 0 ? "text-brick font-medium" : "text-ink-soft"}`}>
       {summary.remaining < 0 ? `Excedido por ${fmtBs(-summary.remaining, currency)}` : `Quedan ${fmtBs(summary.remaining, currency)}`}
-      {alerts ? <span className="ml-2 inline-flex items-center gap-1 text-[#8A5F1E]"><AlertTriangle size={12} aria-hidden="true" />{summary.overItems.length ? `${summary.overItems.length} excedida${summary.overItems.length > 1 ? "s" : ""}` : `${summary.warningItems.length} cerca del límite`}</span> : null}
+      {alerts ? <span className="ml-2 inline-flex items-center gap-1 text-ochre-ink"><AlertTriangle size={12} aria-hidden="true" />{summary.overItems.length ? `${summary.overItems.length} excedida${summary.overItems.length > 1 ? "s" : ""}` : `${summary.warningItems.length} cerca del límite`}</span> : null}
     </p>
   </button>;
 }
@@ -142,15 +142,15 @@ function BudgetDetail({ summary, currency, onBack }) {
     </div>
 
     {/* Resumen */}
-    <section aria-label="Resumen del presupuesto" className="relative overflow-hidden rounded-xl bg-teal text-paper p-5 shadow-card">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full border border-paper/10" />
-      <p className="relative text-sm text-paper/85">{summary.remaining < 0 ? "Excedido por" : "Te queda por gastar"}</p>
+    <section aria-label="Resumen del presupuesto" className="relative overflow-hidden rounded-xl bg-brand text-on-brand p-5 shadow-card">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full border border-on-brand/10" />
+      <p className="relative text-sm text-on-brand/85">{summary.remaining < 0 ? "Excedido por" : "Te queda por gastar"}</p>
       <p className={`relative font-display text-4xl font-semibold tabular-nums mt-1 ${summary.remaining < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(Math.abs(summary.remaining), currency)}</p>
-      <div className="relative mt-4 h-2 rounded-full bg-paper/20 overflow-hidden">
-        <div className="h-full rounded-full bg-paper transition-[width] duration-700 ease-out" style={{ width: `${Math.min(100, summary.ratio * 100)}%` }} />
+      <div className="relative mt-4 h-2 rounded-full bg-on-brand/20 overflow-hidden">
+        <div className="h-full rounded-full bg-on-brand transition-[width] duration-700 ease-out" style={{ width: `${Math.min(100, summary.ratio * 100)}%` }} />
       </div>
-      <p className="relative mt-2 text-sm text-paper/85 tabular-nums">Gastado {fmtBs(summary.spent, currency)} de {fmtBs(summary.planned, currency)} · {Math.round(summary.ratio * 100)}%</p>
-      {!closed ? <Button className="relative mt-4 !bg-paper !text-ink hover:!bg-paper-raised" onClick={() => setExpenseFor({ itemId: null })}><Plus size={16} aria-hidden="true" />Registrar gasto</Button> : null}
+      <p className="relative mt-2 text-sm text-on-brand/85 tabular-nums">Gastado {fmtBs(summary.spent, currency)} de {fmtBs(summary.planned, currency)} · {Math.round(summary.ratio * 100)}%</p>
+      {!closed ? <Button className="relative mt-4 !bg-on-brand !text-brand hover:!bg-on-brand/90" onClick={() => setExpenseFor({ itemId: null })}><Plus size={16} aria-hidden="true" />Registrar gasto</Button> : null}
     </section>
 
     {/* Partidas */}
@@ -165,7 +165,7 @@ function BudgetDetail({ summary, currency, onBack }) {
             </div>
           </div>
           <ProgressBar value={Math.min(item.spent, item.planned)} max={item.planned || 1} color={STATUS_COLOR[item.status]} trackClassName="mt-1.5" label={`${item.name}: ${Math.round(Math.min(item.ratio, 9.99) * 100)}% usado`} />
-          <p className={`mt-1 text-xs ${item.status === "over" ? "text-brick font-medium" : item.status === "warning" ? "text-[#8A5F1E]" : "text-ink-soft"}`}>
+          <p className={`mt-1 text-xs ${item.status === "over" ? "text-brick font-medium" : item.status === "warning" ? "text-ochre-ink" : "text-ink-soft"}`}>
             {item.status === "over" ? `Excedida por ${fmtBs(-item.remaining, currency)}` : item.status === "warning" ? `Cerca del límite · quedan ${fmtBs(item.remaining, currency)}` : `Quedan ${fmtBs(item.remaining, currency)}`}
           </p>
         </li>)}
@@ -187,7 +187,7 @@ function BudgetDetail({ summary, currency, onBack }) {
     <Card title="Gastos del presupuesto">
       {summary.transactions.length === 0
         ? <p className="text-sm text-ink-soft">Todavía no hay gastos asignados. Usa «Registrar gasto» o elige este presupuesto al registrar un gasto en Movimientos.</p>
-        : summary.transactions.map((transaction) => <TransactionItem key={transaction.id} tx={transaction}
+        : summary.transactions.map((transaction) => <TransactionItem key={transaction.id} tx={transaction} category={state.categories.find((category) => category.id === transaction.category)}
             categoryName={budget.items.find((item) => item.id === transaction.budgetItemId)?.name || "Sin partida"}
             accountName={state.accounts.find((account) => account.id === transaction.accountId)?.name || "Cuenta eliminada"}
             currency={currency} />)}

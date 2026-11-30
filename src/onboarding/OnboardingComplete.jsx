@@ -10,7 +10,7 @@ export function OnboardingComplete({ onBack, onFinish }) {
       <div className="w-full max-w-md bg-paper border border-line rounded-xl shadow-card p-7 sm:p-9">
         <div className="relative w-16 h-16 mx-auto grid place-items-center">
           <span aria-hidden="true" className="absolute inset-0 rounded-full bg-teal/20 animate-ping [animation-iteration-count:2]" />
-          <span className="relative w-16 h-16 rounded-full bg-teal text-paper grid place-items-center animate-check-in">
+          <span className="relative w-16 h-16 rounded-full bg-brand text-on-brand grid place-items-center animate-check-in">
             <CheckCircle2 size={30} aria-hidden="true" />
           </span>
         </div>

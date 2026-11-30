@@ -72,7 +72,7 @@ export function Avatar({ name, avatarUrl, size = 32, guest = false }) {
   if (avatarUrl && !failed) {
     return <img src={avatarUrl} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="rounded-full object-cover shrink-0 bg-paper-raised" style={style} />;
   }
-  return <span aria-hidden="true" className="rounded-full bg-teal text-paper grid place-items-center text-xs font-semibold shrink-0" style={style}>{initials}</span>;
+  return <span aria-hidden="true" className="rounded-full bg-brand text-on-brand grid place-items-center text-xs font-semibold shrink-0" style={style}>{initials}</span>;
 }
 
 // Móvil: avatar en el encabezado que abre un menú.
@@ -130,7 +130,7 @@ export function SidebarAccount() {
         <p className="text-xs text-ink-soft truncate" title={email}>{auth.guest ? "Modo invitado" : email}</p>
       </div>
     </div>
-    {cloud.available ? <button type="button" onClick={cloud.save} disabled={cloud.working} className="mt-2 w-full flex items-center justify-center gap-2 rounded min-h-[36px] text-sm font-medium bg-teal text-paper hover:bg-teal-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 disabled:opacity-60"><CloudUpload size={15} aria-hidden="true" />{cloud.working ? "Abriendo Google…" : "Guardar en la nube"}</button> : null}
+    {cloud.available ? <button type="button" onClick={cloud.save} disabled={cloud.working} className="mt-2 w-full flex items-center justify-center gap-2 rounded min-h-[36px] text-sm font-medium bg-brand text-on-brand hover:bg-teal-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 disabled:opacity-60"><CloudUpload size={15} aria-hidden="true" />{cloud.working ? "Abriendo Google…" : "Guardar en la nube"}</button> : null}
     <button type="button" onClick={exit} disabled={busy} className="mt-2 w-full flex items-center justify-center gap-2 rounded min-h-[36px] text-sm text-ink-soft border border-line hover:text-brick hover:border-brick/40 hover:bg-brick/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60"><LogOut size={15} aria-hidden="true" />{busy ? "Cerrando sesión…" : label}</button>
     {dialog}
   </div>;

@@ -2,23 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Paleta en canales RGB: Tailwind arma rgb(var(--x) / alpha). */
+:root {
+  color-scheme: light;
+  --paper: 243 240 228;
+  --paper-raised: 234 229 212;
+  --ink: 34 48 44;
+  --ink-soft: 85 99 92;
+  --teal: 31 92 86;
+  --teal-light: 61 122 114;
+  --brand: 31 92 86;
+  --on-brand: 247 244 234;
+  --ochre: 193 137 46;
+  --ochre-ink: 138 95 30;
+  --brick: 166 61 44;
+  --line: 211 204 182;
+  --line-strong: 140 132 108;
+  --chart-muted: 211 204 182;
+  --shadow-card: 0 1px 2px rgba(34, 48, 44, 0.06), 0 6px 16px rgba(34, 48, 44, 0.10);
+}
+
+/* Tema oscuro: verde profundo con acentos más luminosos para mantener contraste AA. */
+.dark {
+  color-scheme: dark;
+  --paper: 18 26 24;
+  --paper-raised: 29 40 37;
+  --ink: 234 230 218;
+  --ink-soft: 163 177 170;
+  --teal: 94 190 175;
+  --teal-light: 128 206 194;
+  --brand: 24 84 77;
+  --on-brand: 247 244 234;
+  --ochre: 217 162 74;
+  --ochre-ink: 228 183 110;
+  --brick: 236 133 112;
+  --line: 45 59 55;
+  --line-strong: 104 119 112;
+  --chart-muted: 82 101 95;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
 html, body, #root {
   height: 100%;
 }
 
 body {
-  background: #F3F0E4;
-  color: #22302C;
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+  transition: background-color 200ms ease, color 200ms ease;
   font-family: 'IBM Plex Sans', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 .leader-dotted {
-  border-bottom: 1px dotted #D3CCB6;
+  border-bottom: 1px dotted rgb(var(--line));
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #D3CCB6; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 4px; }
 
 /* Keyframes propios del CSS global (Tailwind solo emite los que usan sus clases). */
 @keyframes cf-fade-in-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -36,7 +77,7 @@ body {
 
 /* Esqueleto de carga */
 .skeleton {
-  background: linear-gradient(90deg, #EAE5D4 0%, #F3F0E4 50%, #EAE5D4 100%);
+  background: linear-gradient(90deg, rgb(var(--paper-raised)) 0%, rgb(var(--paper)) 50%, rgb(var(--paper-raised)) 100%);
   background-size: 200% 100%;
   animation: cf-shimmer 1.6s linear infinite;
   border-radius: 6px;

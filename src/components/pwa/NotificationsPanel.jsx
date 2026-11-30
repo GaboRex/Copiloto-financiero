@@ -64,7 +64,7 @@ export function NotificationPrompt() {
   if (push.availability !== "default" && !push.message) return null;
 
   return <div className="relative flex gap-3 rounded-lg border border-line bg-paper p-4 shadow-card animate-fade-in-up">
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal text-paper"><BellRing size={19} aria-hidden="true" /></span>
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand"><BellRing size={19} aria-hidden="true" /></span>
     <div className="min-w-0 flex-1 pr-6">
       <p className="font-medium text-sm">¿Te avisamos el día de cobro?</p>
       <p className="text-xs text-ink-soft mt-0.5">Un aviso cuando te paguen, antes de tus pagos fijos y si un presupuesto se pasa. Máximo dos al día.</p>

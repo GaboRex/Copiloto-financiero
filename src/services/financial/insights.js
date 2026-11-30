@@ -1,6 +1,6 @@
 import { calculateFinancialHealth, getCategoryTrends, getMonthlyComparison, getTotalDebtInstallments, projectCashFlow } from "./calculations.js";
 import { estimateGoalCompletion, goalProgress } from "./goals.js";
-import { fmtBs, fmtPct } from "./format.js";
+import { fmtBs, fmtPct, fmtRango } from "./format.js";
 
 export function generateInsights(state, referenceDate = new Date()) {
   const insights = [];
@@ -8,7 +8,7 @@ export function generateInsights(state, referenceDate = new Date()) {
   const comparison = getMonthlyComparison(state, referenceDate);
   if (comparison.available) {
     getCategoryTrends(state, referenceDate).filter((item) => item.change !== null && Math.abs(item.change) >= 0.2).forEach((item) => {
-      insights.push({ id: `trend-${item.categoryId}`, level: comparison.confidence === "baja" ? "warning" : item.change > 0 ? "warning" : "positive", title: `${item.name}: ${fmtPct(Math.abs(item.change))} ${item.change > 0 ? "más" : "menos"}`, detail: `${fmtBs(item.previous, currency)} frente a ${fmtBs(item.current, currency)} entre ${comparison.previous.start}–${comparison.previous.end} y ${comparison.current.start}–${comparison.current.end}. Confianza ${comparison.confidence}.` });
+      insights.push({ id: `trend-${item.categoryId}`, level: comparison.confidence === "baja" ? "warning" : item.change > 0 ? "warning" : "positive", title: `${item.name}: ${fmtPct(Math.abs(item.change))} ${item.change > 0 ? "más" : "menos"}`, detail: `${fmtBs(item.previous, currency)} frente a ${fmtBs(item.current, currency)} entre ${fmtRango(comparison.previous.start, comparison.previous.end)} y ${fmtRango(comparison.current.start, comparison.current.end)}. Confianza ${comparison.confidence}.` });
     });
     if (comparison.current.balanceNeto < comparison.previous.balanceNeto) insights.push({ id: "balance-neto-baja", level: "warning", title: "El balance neto del periodo disminuyó", detail: `Quedaron ${fmtBs(comparison.current.balanceNeto, currency)} frente a ${fmtBs(comparison.previous.balanceNeto, currency)} en periodos equivalentes. No incluye saldos iniciales ni ajustes.` });
   }

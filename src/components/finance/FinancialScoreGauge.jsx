@@ -2,10 +2,10 @@ import React, { useEffect, useState } from "react";
 import { useCountUp } from "../../hooks/useCountUp.js";
 
 function colorFor(score) {
-  if (score <= 40) return "#A63D2C";
-  if (score <= 60) return "#C1892E";
+  if (score <= 40) return "rgb(var(--brick))";
+  if (score <= 60) return "rgb(var(--ochre))";
   if (score <= 80) return "#5C8A72";
-  return "#1F5C56";
+  return "rgb(var(--teal))";
 }
 
 function levelFor(score) {
@@ -28,21 +28,20 @@ export function FinancialScoreGauge({ score, size = 96 }) {
   return (
     <div className="flex items-center gap-4">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Salud financiera ${score}%, ${levelFor(score)}`}>
-        <circle cx={size / 2} cy={size / 2} r={radius} stroke="#EAE5D4" strokeWidth="10" fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={radius} strokeWidth="10" fill="none" style={{ stroke: "rgb(var(--paper-raised))" }} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
           strokeWidth="10"
           fill="none"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: "stroke-dashoffset 900ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}
+          style={{ stroke: color, transition: "stroke-dashoffset 900ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}
         />
-        <text x="50%" y="52%" textAnchor="middle" fontSize="22" fontFamily="Lora, serif" fontWeight="600" fill="#22302C">
+        <text x="50%" y="52%" textAnchor="middle" fontSize="22" fontFamily="Lora, serif" fontWeight="600" style={{ fill: "rgb(var(--ink))" }}>
           {shownScore}%
         </text>
       </svg>

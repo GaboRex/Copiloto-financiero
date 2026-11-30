@@ -33,10 +33,10 @@ export function Button({ children, variant = "primary", size = "md", className =
   // Alturas mínimas pensadas para dedo: 40px en sm y 44px en md/lg dentro del móvil.
   const sizes = { sm: "text-xs px-3 py-2 min-h-[40px] sm:min-h-[34px]", md: "text-sm px-4 py-2 min-h-[44px] sm:min-h-[40px]", lg: "text-base px-5 py-2.5 min-h-[48px]" };
   const variants = {
-    primary: "bg-ink text-paper hover:bg-[#34443E]",
+    primary: "bg-ink text-paper hover:bg-ink/85",
     secondary: "bg-transparent text-ink border border-ink hover:bg-paper-raised",
     ghost: "bg-transparent text-ink-soft hover:text-ink underline",
-    danger: "bg-brick text-paper hover:bg-[#8E3325]",
+    danger: "bg-brick text-paper hover:bg-brick/90",
   };
   return (
     <button type={props.type || "button"} className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...props}>
@@ -45,7 +45,7 @@ export function Button({ children, variant = "primary", size = "md", className =
   );
 }
 
-export function Modal({ open, onClose, title, children }) {
+export function Modal({ open, onClose, title, children, size = "md" }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -77,7 +77,7 @@ export function Modal({ open, onClose, title, children }) {
       // Tocar fuera de la hoja la cierra (salvo que onClose no exista, p. ej. durante una importación).
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
     >
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-paper w-full sm:max-w-lg rounded-t-2xl sm:rounded-lg border border-line shadow-card max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom)] animate-sheet-up sm:animate-pop-in">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`bg-paper w-full ${size === "lg" ? "sm:max-w-2xl" : "sm:max-w-lg"} rounded-t-2xl sm:rounded-lg border border-line shadow-card max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom)] animate-sheet-up sm:animate-pop-in`}>
         {/* Asa visual de la hoja inferior en móvil */}
         <div aria-hidden="true" className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-line" />
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-line sticky top-0 bg-paper z-10">
@@ -119,7 +119,7 @@ export function Select({ children, className = "", ...props }) {
   );
 }
 
-export function ProgressBar({ value, max = 100, color = "#1F5C56", trackClassName = "", label }) {
+export function ProgressBar({ value, max = 100, color = "rgb(var(--teal))", trackClassName = "", label }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   // Arranca en 0 y se llena al montar: comunica avance sin bloquear la lectura.
   const [shown, setShown] = useState(0);
@@ -133,7 +133,7 @@ export function ProgressBar({ value, max = 100, color = "#1F5C56", trackClassNam
 
 const badgeStyles = {
   danger: "bg-brick/10 text-brick",
-  warning: "bg-ochre/15 text-[#8A5F1E]",
+  warning: "bg-ochre/15 text-ochre-ink",
   positive: "bg-teal/10 text-teal",
   neutral: "bg-paper-raised text-ink-soft",
 };

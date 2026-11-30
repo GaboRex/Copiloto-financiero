@@ -5,6 +5,7 @@ import { GuestBanner, UserMenu } from "../components/UserMenu.jsx";
 import { SiteFooter } from "../components/SiteFooter.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { BottomNav } from "./BottomNav.jsx";
+import { ThemeToggleButton } from "../components/ThemeToggle.jsx";
 
 const headerLink = ({ isActive }) =>
   `h-10 w-10 grid place-items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${isActive ? "text-teal bg-paper-raised" : "text-ink-soft hover:text-ink"}`;
@@ -19,6 +20,7 @@ export function AppShell() {
           <div className="flex items-center gap-2 font-display font-semibold"><img src="/favicon.svg" alt="" width="26" height="26" className="rounded-md" />Copiloto Financiero</div>
           {/* Cuentas y la cuenta del usuario (Configuración, Cerrar sesión) no caben en la barra inferior. */}
           <nav aria-label="Accesos secundarios" className="flex items-center gap-1">
+            <ThemeToggleButton />
             <NavLink to="/cuentas" className={headerLink} aria-label="Cuentas"><WalletCards size={20} aria-hidden="true" /></NavLink>
             <UserMenu />
           </nav>

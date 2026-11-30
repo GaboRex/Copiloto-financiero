@@ -1,8 +1,9 @@
 import React from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ArrowRight, BarChart3, Bot, Check, ChevronRight, Circle, Minus, Plus, ShoppingBag, Target, WalletCards } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, Check, ChevronRight, Circle, Minus, Plus, Scale, ShoppingBag, WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
-import { Button, Card, ProgressBar } from "../components/ui/primitives.jsx";
+import { Button, Card, Modal, ProgressBar } from "../components/ui/primitives.jsx";
+import { PurchaseCheck } from "../components/finance/PurchaseCheck.jsx";
 import { FinancialScoreGauge } from "../components/finance/FinancialScoreGauge.jsx";
 import { InsightCard } from "../components/finance/cards.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
@@ -11,57 +12,104 @@ import { BudgetsOverview } from "../components/budgets/BudgetsPanel.jsx";
 import { RemindersStack } from "../components/reminders/RemindersStack.jsx";
 import { InstallAppCard } from "../components/pwa/InstallApp.jsx";
 import { NotificationPrompt } from "../components/pwa/NotificationsPanel.jsx";
-import { calculateAvailableMoney, calculateFinancialHealth, getEmergencyFundStatus, getSavingsRealized, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
+import { calculateAvailableMoney, calculateFinancialHealth, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
 import { getFinancialDataReadiness } from "../services/financial/readiness.js";
 import { getMainInsight } from "../services/financial/insights.js";
-import { fmtBs, fmtFecha, fmtPct } from "../services/financial/format.js";
+import { fmtBs, fmtPct, fmtRango, parseDate } from "../services/financial/format.js";
 
-const BREAKDOWN_LABELS = { flujoCaja: "Flujo de caja", reserva: "Reserva financiera", endeudamiento: "Endeudamiento", planificacion: "Planificación" };
 const plural = (count, singular, multiple) => `${count} ${count === 1 ? singular : multiple}`;
 
 export default function Inicio() {
   const state = useFinanceState();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const purchaseOpen = params.get("comprar") === "1";
   const readiness = getFinancialDataReadiness(state);
   const hasAccounts = state.accounts.some((account) => account.type !== "tarjeta_credito");
   const today = new Date().toLocaleDateString("es-BO", { weekday: "long", day: "numeric", month: "long" });
   const showSummary = hasFinancialData(state);
+  const setPurchase = (open) => setParams(open ? { comprar: "1" } : {}, { replace: !open });
   return <div className="flex flex-col gap-5 md:gap-6 stagger">
-    <div><p className="text-ink-soft text-sm first-letter:uppercase">{today}</p><h1 className="font-display text-2xl font-semibold">Hola, {state.profile.name}</h1></div>
-    {/* Lo primero que se ve: cuánto puedo gastar y cómo registrar un movimiento. */}
+    <header>
+      <p className="text-ink-soft text-sm first-letter:uppercase">{today}</p>
+      <h1 className="font-display text-2xl md:text-3xl font-semibold">{greeting()}, {state.profile.name}</h1>
+    </header>
     <RemindersStack />
-    {hasAccounts ? <AvailableHero state={state} navigate={navigate} /> : null}
+    {hasAccounts ? <AvailableHero state={state} navigate={navigate} onPurchase={() => setPurchase(true)} /> : null}
     <NotificationPrompt />
     <InstallAppCard />
     {!hasAccounts ? <Card><p className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</p><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
     {hasAccounts && !readiness.firstMovements.complete ? <FirstMovementsCard progress={readiness.firstMovements} navigate={navigate} /> : null}
-    <div className="grid sm:grid-cols-2 gap-3">
-      <HighlightedAccess icon={ShoppingBag} title="¿Puedo comprarlo?" text="Evalúa una compra antes de hacerla." onClick={() => navigate("/puedo-comprarlo")} />
-      <HighlightedAccess icon={Bot} title="Preguntar al Copiloto" text="Respuestas con tus propias cifras." onClick={() => navigate("/copiloto")} />
-    </div>
+    {showSummary ? <MonthSnapshot state={state} readiness={readiness} /> : null}
     <BudgetsOverview onOpen={() => navigate("/planes?tab=presupuestos")} />
     {showSummary ? <FinancialSummary state={state} navigate={navigate} readiness={readiness} /> : null}
-    <WhatYouCanDo state={state} navigate={navigate} />
     <SectionGuide section="home" />
+    <Modal open={purchaseOpen} onClose={() => setPurchase(false)} title="¿Puedo comprarlo?" size="lg"><PurchaseCheck onNavigate={() => setPurchase(false)} /></Modal>
   </div>;
 }
 
-function AvailableHero({ state, navigate }) {
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
+const heroRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-brand focus-visible:ring-offset-2 focus-visible:ring-offset-brand";
+
+function AvailableHero({ state, navigate, onPurchase }) {
   const { totalBalance, committed, available } = calculateAvailableMoney(state);
   const currency = state.profile.currency;
   const animatedAvailable = useCountUp(available);
-  return <section aria-labelledby="available-title" className="relative overflow-hidden rounded-xl bg-teal text-paper p-5 md:p-6 shadow-card">
-    <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full border border-paper/10" />
-    <div aria-hidden="true" className="pointer-events-none absolute -right-4 -top-4 h-24 w-24 rounded-full border border-paper/10" />
+  return <section aria-labelledby="available-title" className="relative overflow-hidden rounded-2xl bg-brand text-on-brand p-5 md:p-7 shadow-card">
+    {/* Decoración: halos y anillos suaves. */}
+    <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-on-brand/[0.06] blur-2xl" />
+    <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full border border-on-brand/10" />
+    <div aria-hidden="true" className="pointer-events-none absolute -right-4 -top-4 h-24 w-24 rounded-full border border-on-brand/10" />
+    <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-12 h-56 w-56 rounded-full bg-ochre/25 blur-3xl" />
     <div className="relative flex items-start justify-between gap-3">
-      <h2 id="available-title" className="text-sm text-paper/85">Disponible para gastar</h2>
-      <button onClick={() => navigate("/cuentas")} aria-label="Ver y editar cuentas" className="-mt-2 -mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[40px] text-sm text-paper/85 hover:text-paper hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper">Cuentas<ChevronRight size={16} aria-hidden="true" /></button>
+      <h2 id="available-title" className="text-sm text-on-brand/80">Disponible para gastar</h2>
+      <button onClick={() => navigate("/cuentas")} aria-label="Ver y editar cuentas" className={`-mt-2 -mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[40px] text-sm text-on-brand/80 hover:text-on-brand hover:bg-on-brand/10 ${heroRing}`}>Cuentas<ChevronRight size={16} aria-hidden="true" /></button>
     </div>
-    <p className={`relative font-display text-4xl md:text-5xl font-semibold tabular-nums mt-1 ${available < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(animatedAvailable, currency)}</p>
-    <p className="relative text-sm text-paper/85 mt-2 tabular-nums">{fmtBs(totalBalance, currency)} en cuentas · {fmtBs(committed, currency)} comprometido en 30 días</p>
+    <p className={`relative font-display text-[2.6rem] leading-tight md:text-6xl font-semibold tabular-nums mt-1 ${available < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(animatedAvailable, currency)}</p>
+    <div className="relative mt-3 flex flex-wrap gap-2 text-xs">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-on-brand/10 px-2.5 py-1 tabular-nums"><WalletCards size={13} aria-hidden="true" />{fmtBs(totalBalance, currency)} en cuentas</span>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-on-brand/10 px-2.5 py-1 tabular-nums"><CalendarClock size={13} aria-hidden="true" />{fmtBs(committed, currency)} comprometido en 30 días</span>
+    </div>
     <div className="relative grid grid-cols-2 gap-2 mt-5">
-      <button onClick={() => navigate("/movimientos?nuevo=gasto")} className="min-h-[48px] rounded bg-paper text-ink font-medium inline-flex items-center justify-center gap-2 hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-teal"><Minus size={18} aria-hidden="true" />Gasto</button>
-      <button onClick={() => navigate("/movimientos?nuevo=ingreso")} className="min-h-[48px] rounded border border-paper/60 text-paper font-medium inline-flex items-center justify-center gap-2 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-teal"><Plus size={18} aria-hidden="true" />Ingreso</button>
+      <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`min-h-[48px] rounded-lg bg-on-brand text-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/90 active:scale-[0.98] ${heroRing}`}><Minus size={18} aria-hidden="true" />Gasto</button>
+      <button onClick={() => navigate("/movimientos?nuevo=ingreso")} className={`min-h-[48px] rounded-lg border border-on-brand/50 text-on-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/10 active:scale-[0.98] ${heroRing}`}><Plus size={18} aria-hidden="true" />Ingreso</button>
+    </div>
+    <button onClick={onPurchase} className={`relative mt-3 w-full inline-flex items-center gap-3 rounded-lg bg-on-brand/10 px-3 py-2.5 text-left transition hover:bg-on-brand/15 ${heroRing}`}>
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-on-brand/15"><ShoppingBag size={16} aria-hidden="true" /></span>
+      <span className="flex-1 min-w-0"><span className="block text-sm font-semibold">¿Puedo comprarlo?</span><span className="block text-xs text-on-brand/75">Evalúa una compra antes de hacerla</span></span>
+      <ChevronRight size={18} aria-hidden="true" className="text-on-brand/75" />
+    </button>
+  </section>;
+}
+
+// Tres cifras del mes, con variación frente al mismo tramo del mes anterior.
+function MonthSnapshot({ state, readiness }) {
+  const month = readiness.latestMonth;
+  const comparison = readiness.comparison?.available ? readiness.comparison : null;
+  const currency = state.profile.currency;
+  const monthName = new Date().toLocaleDateString("es-BO", { month: "long" });
+  const tiles = [
+    { key: "ingresos", label: "Ingresos", value: month.ingresos, previous: comparison?.previous.ingresos, icon: ArrowDownLeft, goodWhenUp: true, tone: "text-teal bg-teal/10" },
+    { key: "gastos", label: "Gastos", value: month.gastos, previous: comparison?.previous.gastos, icon: ArrowUpRight, goodWhenUp: false, tone: "text-ochre-ink bg-ochre/15" },
+    { key: "balance", label: "Balance", value: month.balanceNeto, previous: comparison?.previous.balanceNeto, icon: Scale, goodWhenUp: true, tone: month.balanceNeto < 0 ? "text-brick bg-brick/10" : "text-teal bg-teal/10" },
+  ];
+  return <section aria-label={`Resumen de ${monthName}`}>
+    <div className="flex items-baseline justify-between gap-2 mb-2.5"><h2 className="font-display font-semibold text-lg first-letter:uppercase">{monthName}</h2>{comparison ? <span className="text-xs text-ink-soft">vs. {fmtRango(comparison.previous.start, comparison.previous.end)}</span> : null}</div>
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      {tiles.map((tile) => {
+        const change = tile.previous ? (tile.value - tile.previous) / Math.abs(tile.previous) : null;
+        const good = change == null ? null : (change >= 0) === tile.goodWhenUp;
+        return <div key={tile.key} className="rounded-xl border border-line bg-paper p-3 sm:p-4 transition duration-200 hover:shadow-card">
+          <span className={`grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full ${tile.tone}`}><tile.icon size={15} aria-hidden="true" /></span>
+          <p className="text-xs text-ink-soft mt-2">{tile.label}</p>
+          <p className="font-display font-semibold tabular-nums text-sm sm:text-xl leading-tight mt-0.5 break-words">{fmtBs(tile.value, currency)}</p>
+          {change != null && Number.isFinite(change) && Math.abs(change) >= 0.005 ? <p className={`text-[11px] sm:text-xs mt-1 font-medium tabular-nums ${good ? "text-teal" : "text-brick"}`}>{change >= 0 ? "↑" : "↓"} {fmtPct(Math.abs(change))}</p> : null}
+        </div>;
+      })}
     </div>
   </section>;
 }
@@ -81,40 +129,31 @@ function FirstMovementsCard({ progress, navigate }) {
 
 function ProgressItem({ done, children }) { const Icon = done ? Check : Circle; return <span className={`flex items-center gap-2 ${done ? "text-teal" : "font-medium"}`}><Icon size={15} aria-hidden="true" />{children}</span>; }
 
-function HighlightedAccess({ icon: Icon, title, text, onClick }) { return <button onClick={onClick} className="group text-left border border-line rounded-lg p-4 bg-paper transition duration-200 hover:-translate-y-0.5 hover:shadow-card hover:border-line-strong/50 active:translate-y-0 flex items-center gap-3 min-h-[64px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"><span className="w-10 h-10 rounded-full bg-teal/10 flex items-center justify-center shrink-0"><Icon size={18} className="text-teal" aria-hidden="true" /></span><span className="flex-1 min-w-0"><span className="font-display font-semibold block">{title}</span><span className="text-ink-soft text-sm block">{text}</span></span><ChevronRight size={18} className="text-ink-soft shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></button>; }
 
 function FinancialSummary({ state, navigate, readiness }) {
   const health = calculateFinancialHealth(state);
-  const month = readiness.latestMonth;
-  const comparison = readiness.comparison?.available ? readiness.comparison : null;
-  const savingsRealized = getSavingsRealized(state);
   const commitments = getUpcomingCommitments(state, 30).slice(0, 4);
   const projection = readiness.monthEndProjection;
+  const currency = state.profile.currency;
   return <div className="flex flex-col gap-5">
-    <div className="grid md:grid-cols-2 gap-5">
-      <Card title="Salud financiera">{!health.available ? <MissingState title="Salud financiera aún no disponible" text={`Falta: ${health.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=health")} /> : <><FinancialScoreGauge score={health.score} /><p className="text-sm text-ink-soft mt-3">{health.resumen} Confianza {health.confidence}.</p><div className="mt-4 flex flex-col gap-2">{Object.entries(health.breakdown).map(([key, item]) => <div key={key}><div className="flex justify-between text-xs mb-1"><span>{BREAKDOWN_LABELS[key]} · {Math.round(item.weight * 100)}%</span><span>{item.score}%</span></div><ProgressBar value={item.score} /></div>)}</div><Link to="/analisis" className="text-ochre-ink text-sm underline underline-offset-2 mt-3 inline-flex items-center min-h-[40px]">Ver criterios y acciones</Link></>}</Card>
-      <Card title="Resumen mensual"><div className="flex flex-col gap-2 text-sm"><MoneyRow label="Ingresos del mes" value={month.ingresos} currency={state.profile.currency} /><MoneyRow label="Gastos del mes" value={-month.gastos} currency={state.profile.currency} /><MoneyRow label="Balance neto del mes" value={month.balanceNeto} currency={state.profile.currency} strong /><MoneyRow label="Ahorro realizado" value={savingsRealized} currency={state.profile.currency} /></div>{comparison ? <p className="text-xs text-ink-soft mt-3">Comparación equivalente: {comparison.current.start} a {comparison.current.end} frente a {comparison.previous.start} a {comparison.previous.end}.</p> : <p className="text-xs text-ink-soft mt-3">La comparación aparecerá cuando ambos periodos tengan ingresos y gastos reales.</p>}</Card>
-      <Card title="Proyección al cierre del mes" className="md:col-span-2">{!projection.available ? <MissingState title="Proyección aún no disponible" text={`Falta: ${projection.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=projection")} /> : <><div className="font-display text-3xl font-semibold">{fmtBs(projection.end, state.profile.currency)}</div><p className="text-ink-soft text-sm mt-1">Del {projection.startDate} al {projection.endDate} · {plural(projection.days, "día", "días")} · confianza {projection.confidence}.</p><Link to="/analisis" className="text-ochre-ink text-sm underline underline-offset-2 mt-2 inline-flex items-center min-h-[40px]">Ver fórmula y próximos 30 días</Link></>}</Card>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <Card title="Salud financiera" action={<CardLink to="/analisis">Detalle</CardLink>}>{!health.available ? <MissingState title="Aún no disponible" text={`Falta: ${health.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=health")} /> : <><FinancialScoreGauge score={health.score} /><p className="text-sm text-ink-soft mt-3">{health.resumen}</p></>}</Card>
+      <Card title="Cierre del mes" action={<CardLink to="/analisis">Fórmula</CardLink>}>{!projection.available ? <MissingState title="Proyección aún no disponible" text={`Falta: ${projection.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=projection")} /> : <><p className="text-xs text-ink-soft">Saldo proyectado</p><div className="font-display text-3xl font-semibold tabular-nums mt-0.5">{fmtBs(projection.end, currency)}</div><p className="text-ink-soft text-sm mt-2">{fmtRango(projection.startDate, projection.endDate)} · {plural(projection.days, "día", "días")} · confianza {projection.confidence}</p></>}</Card>
     </div>
-    <Card title="Próximos compromisos"><div className="flex flex-col">{commitments.map((item) => <div key={`${item.id}-${item.date}`} className="grid grid-cols-[1fr_auto_auto] gap-3 py-2 border-b border-dotted border-line last:border-none text-sm"><span>{item.name}</span><span className="text-ink-soft">{fmtFecha(item.date)}</span><span className="tabular-nums">− {fmtBs(item.amount, state.profile.currency)}</span></div>)}{commitments.length === 0 ? <p className="text-ink-soft text-sm">No hay compromisos próximos registrados. Añádelos en Movimientos o Planes.</p> : null}</div></Card>
-    <Card title="Tu principal insight"><InsightCard insight={getMainInsight(state)} /><Link to="/analisis" className="text-ochre-ink text-sm underline underline-offset-2 mt-3 inline-flex items-center min-h-[40px]">Ver análisis</Link></Card>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <Card title="Próximos pagos">{commitments.length === 0 ? <p className="text-ink-soft text-sm">No hay pagos próximos registrados.</p> : <ul className="flex flex-col">{commitments.map((item) => {
+        const date = parseDate(item.date);
+        return <li key={`${item.id}-${item.date}`} className="flex items-center gap-3 py-2 border-b border-dotted border-line last:border-none text-sm">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-raised text-center leading-none"><span><span className="block font-display font-semibold text-sm">{date.getDate()}</span><span className="block text-[10px] uppercase text-ink-soft mt-0.5">{date.toLocaleDateString("es-BO", { month: "short" }).replace(".", "")}</span></span></span>
+          <span className="flex-1 min-w-0 truncate">{item.name}</span>
+          <span className="tabular-nums font-medium shrink-0">− {fmtBs(item.amount, currency)}</span>
+        </li>;
+      })}</ul>}</Card>
+      <Card title="Para tener en cuenta" action={<CardLink to="/analisis">Análisis</CardLink>}><InsightCard insight={getMainInsight(state)} /></Card>
+    </div>
   </div>;
 }
 
-function MissingState({ title, text, onClick }) { return <div className="py-4"><p className="font-medium">{title}</p><p className="text-sm text-ink-soft mt-2">{text}</p><Button className="mt-4" size="sm" onClick={onClick}>Completar datos</Button></div>; }
-function MoneyRow({ label, value, currency, strong }) { return <div className={`flex justify-between leader-dotted pb-1.5 ${strong ? "font-semibold" : ""}`}><span className={strong ? "" : "text-ink-soft"}>{label}</span><span className="tabular-nums">{fmtBs(value, currency)}</span></div>; }
+function CardLink({ to, children }) { return <Link to={to} className="-mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[36px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{children}<ChevronRight size={15} aria-hidden="true" /></Link>; }
 
-function WhatYouCanDo({ state, navigate }) {
-  const goals = state.goals.length;
-  const emergency = getEmergencyFundStatus(state);
-  const movements = state.transactions.length;
-  const items = [
-    { icon: WalletCards, title: "Cuentas", text: "Consulta saldos y registra ajustes trazables.", sub: plural(state.accounts.length, "cuenta", "cuentas"), to: "/cuentas" },
-    { icon: ArrowLeftRight, title: "Movimientos", text: "Registra y organiza ingresos y gastos.", sub: plural(movements, "movimiento registrado", "movimientos registrados"), to: "/movimientos" },
-    { icon: Target, title: "Planes", text: "Define objetivos, fondo de emergencia y deudas.", sub: goals ? `${plural(goals, "objetivo", "objetivos")} · Fondo ${fmtPct(emergency.progresoPct)}` : "Configura tu primer objetivo", to: "/planes" },
-    { icon: BarChart3, title: "Análisis", text: "Revisa salud, periodos equivalentes y proyecciones.", sub: "Cálculos y supuestos explicados", to: "/analisis" },
-    { icon: Bot, title: "Copiloto", text: "Haz preguntas concretas sobre tus finanzas.", sub: "Respuestas basadas en tus datos", to: "/copiloto" },
-    { icon: ShoppingBag, title: "¿Puedo comprarlo?", text: "Mide el impacto antes de gastar.", sub: "Liquidez, reserva y compromisos", to: "/puedo-comprarlo" },
-  ];
-  return <div><h2 className="font-display font-semibold text-lg mb-3">¿Qué puedes hacer?</h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger">{items.map((item) => <button key={item.to} onClick={() => navigate(item.to)} className="group text-left border border-line rounded-lg p-4 bg-paper transition duration-200 hover:-translate-y-0.5 hover:shadow-card hover:border-line-strong/50 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"><span className="flex items-center gap-2"><item.icon size={16} className="text-teal" aria-hidden="true" /><span className="font-medium text-sm">{item.title}</span></span><span className="text-ink-soft text-xs">{item.text}</span><span className="flex items-center justify-between mt-1"><span className="text-xs text-ink-soft">{item.sub}</span><ArrowRight size={13} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span></button>)}</div></div>;
-}
+function MissingState({ title, text, onClick }) { return <div className="py-4"><p className="font-medium">{title}</p><p className="text-sm text-ink-soft mt-2">{text}</p><Button className="mt-4" size="sm" onClick={onClick}>Completar datos</Button></div>; }

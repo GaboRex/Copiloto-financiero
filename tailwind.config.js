@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
@@ -7,22 +8,27 @@ export default {
         display: ["Lora", "serif"],
         sans: ["IBM Plex Sans", "sans-serif"],
       },
+      // Colores como variables CSS (canales RGB) para soportar tema claro y oscuro
+      // sin duplicar clases. Los valores viven en src/index.css (:root y .dark).
       colors: {
-        paper: "#F3F0E4",
-        "paper-raised": "#EAE5D4",
-        ink: "#22302C",
-        "ink-soft": "#55635C",
-        teal: { DEFAULT: "#1F5C56", light: "#3D7A72" },
-        // ochre es decorativo (2.7:1); para texto usar ochre-ink (4.9:1, AA).
-        ochre: { DEFAULT: "#C1892E", ink: "#8A5F1E" },
-        brick: "#A63D2C",
-        line: "#D3CCB6",
-        // Borde de controles: 3.3:1 sobre paper (WCAG 1.4.11).
-        "line-strong": "#8C846C",
+        paper: "rgb(var(--paper) / <alpha-value>)",
+        "paper-raised": "rgb(var(--paper-raised) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        "ink-soft": "rgb(var(--ink-soft) / <alpha-value>)",
+        teal: { DEFAULT: "rgb(var(--teal) / <alpha-value>)", light: "rgb(var(--teal-light) / <alpha-value>)" },
+        // Superficie de marca (tarjeta "Disponible", avatares) y su texto.
+        brand: "rgb(var(--brand) / <alpha-value>)",
+        "on-brand": "rgb(var(--on-brand) / <alpha-value>)",
+        // ochre es decorativo; para texto usar ochre-ink (AA en ambos temas).
+        ochre: { DEFAULT: "rgb(var(--ochre) / <alpha-value>)", ink: "rgb(var(--ochre-ink) / <alpha-value>)" },
+        brick: "rgb(var(--brick) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)",
+        // Borde de controles: 3:1 sobre paper (WCAG 1.4.11).
+        "line-strong": "rgb(var(--line-strong) / <alpha-value>)",
       },
       // Se usaba `shadow-card` sin definirlo; ahora existe para toasts y elementos flotantes.
       boxShadow: {
-        card: "0 1px 2px rgba(34, 48, 44, 0.06), 0 6px 16px rgba(34, 48, 44, 0.10)",
+        card: "var(--shadow-card)",
       },
       // Usan fill-mode `backwards`: al terminar no queda ningún transform aplicado
       // (un transform residual atraparía elementos `position: fixed` descendientes).
