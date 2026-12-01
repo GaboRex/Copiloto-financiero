@@ -1,10 +1,10 @@
 import React from "react";
-import { ArrowDownLeft, ArrowUpRight, Car, CircleDollarSign, Clapperboard, GraduationCap, HeartPulse, Home, Landmark, Lightbulb, MoreHorizontal, PiggyBank, Pencil, Scale, ShoppingBag, Sparkles, Trash2, Utensils, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Car, CircleDollarSign, Clapperboard, GraduationCap, HeartPulse, Home, Landmark, Lightbulb, MoreHorizontal, PiggyBank, Pencil, Scale, ShoppingBag, Sparkles, Trash2, Utensils, Wallet } from "lucide-react";
 import { fmtBs, fmtFecha, fmtPct } from "../../services/financial/format.js";
 import { ProgressBar, Badge, IconButton } from "../ui/primitives.jsx";
 import { goalProgress, estimateGoalCompletion } from "../../services/financial/goals.js";
 
-export function AccountCard({ account, currency = account.currency, onDelete, onEdit }) {
+export function AccountCard({ account, currency = account.currency, onDelete, onEdit, onTransfer, monthSpending = 0 }) {
   const isCard = account.type === "tarjeta_credito";
   return (
     <div className="border border-line rounded-lg p-4 flex flex-col gap-1 bg-paper transition duration-200 hover:shadow-card hover:border-line-strong/50">
@@ -17,6 +17,10 @@ export function AccountCard({ account, currency = account.currency, onDelete, on
       </div>
       <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : "Disponible"}</div>
       {isCard ? <div className="text-ink-soft text-xs">Pago mínimo: {account.minimumPayment ? fmtBs(account.minimumPayment, currency) : "Por completar"} · Día de pago: {account.paymentDay || "Por completar"}</div> : null}
+      <div className="mt-2 pt-2 border-t border-dotted border-line flex items-center justify-between gap-2 text-xs">
+        <span className="text-ink-soft">Gastado este mes: <strong className="text-ink tabular-nums">{fmtBs(monthSpending, currency)}</strong></span>
+        {onTransfer ? <button type="button" onClick={onTransfer} className="-mr-1 inline-flex items-center gap-1 rounded px-1.5 min-h-[32px] font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" aria-label={`Traspasar desde ${account.name}`}><ArrowLeftRight size={13} aria-hidden="true" />Traspasar</button> : null}
+      </div>
     </div>
   );
 }
@@ -34,6 +38,28 @@ export function CategoryIcon({ category, type, size = 17 }) {
   return <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ backgroundColor: `${color}1f`, color }}>
     <Icon size={size} strokeWidth={2} />
   </span>;
+}
+
+// Traspaso entre cuentas propias. "pair" muestra el traspaso completo (origen → destino);
+// "out"/"in" muestran el tramo de una cuenta cuando se filtra por cuenta.
+export function TransferItem({ tx, fromName, toName, currency = "BOB", perspective = "pair", onOpen, onDelete, showDate = true }) {
+  const amountClass = perspective === "in" ? "text-teal" : perspective === "out" ? "text-ink" : "text-ink-soft";
+  const sign = perspective === "in" ? "+ " : perspective === "out" ? "− " : "";
+  const Main = onOpen ? "button" : "div";
+  return (
+    <div className="group flex items-center gap-1 border-b border-dotted border-line last:border-none text-sm">
+      <Main {...(onOpen ? { type: "button", onClick: onOpen, "aria-label": `Ver traspaso: ${tx.description}` } : {})}
+        className={`flex flex-1 min-w-0 items-center gap-3 py-2.5 text-left ${onOpen ? "-ml-2 pl-2 pr-2 rounded-md transition-colors hover:bg-paper-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" : ""}`}>
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-raised text-ink-soft"><ArrowLeftRight size={17} /></span>
+        <span className="flex-1 min-w-0">
+          <span className="block truncate font-medium text-ink">{tx.description}</span>
+          <span className="block text-ink-soft text-xs truncate">Traspaso · {fromName} → {toName}{showDate ? ` · ${fmtFecha(tx.date)}` : ""}</span>
+        </span>
+        <span className={`shrink-0 font-semibold tabular-nums ${amountClass}`}>{sign}{fmtBs(tx.amount, currency)}</span>
+      </Main>
+      {onDelete ? <IconButton onClick={onDelete} tone="danger" label={`Eliminar traspaso ${tx.description}`} className="hidden sm:inline-grid sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100"><Trash2 size={16} aria-hidden="true" /></IconButton> : null}
+    </div>
+  );
 }
 
 export function TransactionItem({ tx, category, categoryName, accountName, currency = "BOB", onDelete, onEdit, showDate = true }) {

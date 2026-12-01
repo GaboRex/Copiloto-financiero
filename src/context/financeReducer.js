@@ -140,14 +140,36 @@ export function financeReducer(state, action) {
     }
 
     case "TRANSFER_BETWEEN_ACCOUNTS": {
-      const transfer = buildTransfer(action.payload, state.accounts, uid, action.payload.createdAt || new Date());
-      if (!transfer) return state;
+      // Admite un destino ({ toAccountId, amount }) o varios ({ destinations: [...] }) para
+      // repartir desde una cuenta. Es atómico: si un tramo no es válido, no se aplica ninguno.
+      const { destinations, ...common } = action.payload;
+      const legs = Array.isArray(destinations) ? destinations.map((leg) => ({ ...common, ...leg })) : [common];
+      if (!legs.length) return state;
+      let next = state;
+      for (const leg of legs) {
+        const transfer = buildTransfer(leg, next.accounts, uid, leg.createdAt || new Date());
+        if (!transfer) return state;
+        next = {
+          ...next,
+          accounts: next.accounts.map((account) => account.id === transfer.source.id
+            ? { ...account, balance: money(account.balance - transfer.amount) }
+            : account.id === transfer.destination.id ? { ...account, balance: money(account.balance + transfer.amount) } : account),
+          transactions: [transfer.incoming, transfer.outgoing, ...next.transactions],
+        };
+      }
+      return next;
+    }
+
+    case "DELETE_TRANSFER": {
+      // Elimina los dos asientos del traspaso y revierte ambos saldos.
+      const legs = state.transactions.filter((t) => t.type === "transferencia" && t.transferGroupId && t.transferGroupId === action.payload);
+      if (!legs.length) return state;
+      const deltas = new Map();
+      legs.forEach((leg) => deltas.set(leg.accountId, (deltas.get(leg.accountId) || 0) + getTransactionBalanceDelta(leg)));
       return {
         ...state,
-        accounts: state.accounts.map((account) => account.id === transfer.source.id
-          ? { ...account, balance: money(account.balance - transfer.amount) }
-          : account.id === transfer.destination.id ? { ...account, balance: money(account.balance + transfer.amount) } : account),
-        transactions: [transfer.incoming, transfer.outgoing, ...state.transactions],
+        accounts: state.accounts.map((account) => deltas.has(account.id) ? { ...account, balance: money(account.balance - deltas.get(account.id)) } : account),
+        transactions: state.transactions.filter((t) => !legs.includes(t)),
       };
     }
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowDownLeft, ArrowUpRight, CalendarClock, Check, ChevronRight, Circle, Minus, Plus, Scale, ShoppingBag, WalletCards } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, Check, ChevronRight, Circle, Minus, Plus, Scale, ShoppingBag, WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { Button, Card, Modal, ProgressBar } from "../components/ui/primitives.jsx";
 import { PurchaseCheck } from "../components/finance/PurchaseCheck.jsx";
@@ -74,9 +74,10 @@ function AvailableHero({ state, navigate, onPurchase }) {
       <span className="inline-flex items-center gap-1.5 rounded-full bg-on-brand/10 px-2.5 py-1 tabular-nums"><WalletCards size={13} aria-hidden="true" />{fmtBs(totalBalance, currency)} en cuentas</span>
       <span className="inline-flex items-center gap-1.5 rounded-full bg-on-brand/10 px-2.5 py-1 tabular-nums"><CalendarClock size={13} aria-hidden="true" />{fmtBs(committed, currency)} comprometido en 30 días</span>
     </div>
-    <div className="relative grid grid-cols-2 gap-2 mt-5">
+    <div className="relative grid grid-cols-3 gap-2 mt-5">
       <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`min-h-[48px] rounded-lg bg-on-brand text-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/90 active:scale-[0.98] ${heroRing}`}><Minus size={18} aria-hidden="true" />Gasto</button>
       <button onClick={() => navigate("/movimientos?nuevo=ingreso")} className={`min-h-[48px] rounded-lg border border-on-brand/50 text-on-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/10 active:scale-[0.98] ${heroRing}`}><Plus size={18} aria-hidden="true" />Ingreso</button>
+      <button onClick={() => navigate("/movimientos?nuevo=traspaso")} className={`min-h-[48px] rounded-lg border border-on-brand/50 text-on-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/10 active:scale-[0.98] ${heroRing}`}><ArrowLeftRight size={17} aria-hidden="true" />Traspaso</button>
     </div>
     <button onClick={onPurchase} className={`relative mt-3 w-full inline-flex items-center gap-3 rounded-lg bg-on-brand/10 px-3 py-2.5 text-left transition hover:bg-on-brand/15 ${heroRing}`}>
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-on-brand/15"><ShoppingBag size={16} aria-hidden="true" /></span>
