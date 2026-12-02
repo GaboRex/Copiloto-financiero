@@ -1,12 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, Check, ChevronRight, Circle, Minus, Plus, Scale, ShoppingBag, WalletCards } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, Check, ChevronDown, ChevronRight, Circle, Minus, Plus, Scale, ShoppingBag, WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { Button, Card, Modal, ProgressBar } from "../components/ui/primitives.jsx";
 import { PurchaseCheck } from "../components/finance/PurchaseCheck.jsx";
 import { FinancialScoreGauge } from "../components/finance/FinancialScoreGauge.jsx";
 import { InsightCard } from "../components/finance/cards.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
+import { CopilotBot } from "../components/brand/CopilotBot.jsx";
+import { isRealUserTransaction } from "../services/financial/ledger.js";
 import { useCountUp } from "../hooks/useCountUp.js";
 import { BudgetsOverview } from "../components/budgets/BudgetsPanel.jsx";
 import { RemindersStack } from "../components/reminders/RemindersStack.jsx";
@@ -15,7 +17,7 @@ import { NotificationPrompt } from "../components/pwa/NotificationsPanel.jsx";
 import { calculateAvailableMoney, calculateFinancialHealth, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
 import { getFinancialDataReadiness } from "../services/financial/readiness.js";
 import { getMainInsight } from "../services/financial/insights.js";
-import { fmtBs, fmtPct, fmtRango, parseDate } from "../services/financial/format.js";
+import { fmtBs, fmtPct, fmtRango, localDateString, parseDate } from "../services/financial/format.js";
 
 const plural = (count, singular, multiple) => `${count} ${count === 1 ? singular : multiple}`;
 
@@ -26,26 +28,74 @@ export default function Inicio() {
   const purchaseOpen = params.get("comprar") === "1";
   const readiness = getFinancialDataReadiness(state);
   const hasAccounts = state.accounts.some((account) => account.type !== "tarjeta_credito");
-  const today = new Date().toLocaleDateString("es-BO", { weekday: "long", day: "numeric", month: "long" });
   const showSummary = hasFinancialData(state);
+  const [showDetails, setShowDetails] = useStoredFlag("copiloto-financiero:inicio-detalles");
   const setPurchase = (open) => setParams(open ? { comprar: "1" } : {}, { replace: !open });
   return <div className="flex flex-col gap-5 md:gap-6 stagger">
-    <header>
-      <p className="text-ink-soft text-sm first-letter:uppercase">{today}</p>
-      <h1 className="font-display text-2xl md:text-3xl font-semibold">{greeting()}, {state.profile.name}</h1>
-    </header>
-    <RemindersStack />
+    <CopilotGreeting state={state} hasAccounts={hasAccounts} />
     {hasAccounts ? <AvailableHero state={state} navigate={navigate} onPurchase={() => setPurchase(true)} /> : null}
+    <RemindersStack max={2} />
     <NotificationPrompt />
     <InstallAppCard />
     {!hasAccounts ? <Card><p className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</p><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
     {hasAccounts && !readiness.firstMovements.complete ? <FirstMovementsCard progress={readiness.firstMovements} navigate={navigate} /> : null}
     {showSummary ? <MonthSnapshot state={state} readiness={readiness} /> : null}
-    <BudgetsOverview onOpen={() => navigate("/planes?tab=presupuestos")} />
-    {showSummary ? <FinancialSummary state={state} navigate={navigate} readiness={readiness} /> : null}
+    {/* El resto, plegado: Inicio muestra lo esencial y los detalles quedan a un toque. */}
+    {hasAccounts ? <section aria-label="Más detalles">
+      <button type="button" onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails} aria-controls="inicio-detalles"
+        className="w-full flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 min-h-[52px] text-sm font-medium transition hover:bg-paper-raised/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+        <span className="text-left">{showDetails ? "Ocultar detalles" : "Ver más de tu mes"}<span className="block text-xs font-normal text-ink-soft">Presupuestos, salud financiera, cierre del mes y próximos pagos</span></span>
+        <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-ink-soft motion-safe:transition-transform motion-safe:duration-300 ${showDetails ? "rotate-180" : ""}`} />
+      </button>
+      {showDetails ? <div id="inicio-detalles" className="tab-panel mt-5 flex flex-col gap-5 md:gap-6">
+        <BudgetsOverview onOpen={() => navigate("/planes?tab=presupuestos")} />
+        {showSummary ? <FinancialSummary state={state} navigate={navigate} readiness={readiness} /> : null}
+      </div> : null}
+    </section> : null}
     <SectionGuide section="home" />
     <Modal open={purchaseOpen} onClose={() => setPurchase(false)} title="¿Puedo comprarlo?" size="lg"><PurchaseCheck onNavigate={() => setPurchase(false)} /></Modal>
   </div>;
+}
+
+// Preferencia por persona en este navegador (si el almacenamiento falla, solo no se recuerda).
+function useStoredFlag(key) {
+  const [value, setValue] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
+  const update = (next) => { setValue(next); try { localStorage.setItem(key, next ? "1" : "0"); } catch { /* sin almacenamiento */ } };
+  return [value, update];
+}
+
+// Saludo con la mascota: una sola frase útil según el momento, en vez de más cifras.
+function copilotMessage(state, hasAccounts) {
+  if (!hasAccounts) return { mood: "idle", text: "¡Hola! Empecemos por añadir dónde guardas tu dinero." };
+  const todayIso = localDateString();
+  const loggedToday = state.transactions.some((transaction) => String(transaction.date).slice(0, 10) === todayIso
+    && (isRealUserTransaction(transaction) || transaction.type === "transferencia"));
+  const { available } = calculateAvailableMoney(state);
+  const now = new Date();
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  const perDay = available / daysLeft;
+  const currency = state.profile.currency;
+  if (available < 0) return { mood: "thinking", text: "Ojo: lo que tienes comprometido supera tu saldo. Revisemos tus pagos." };
+  if (now.getHours() >= 19 && !loggedToday) return { mood: "thinking", text: "¿Anotaste lo de hoy? Te toma un minuto." };
+  if (loggedToday) return { mood: "happy", text: `¡Bien! Ya registraste lo de hoy. Te quedan unos ${fmtBs(perDay, currency)} por día hasta fin de mes.` };
+  return { mood: "happy", text: `Para llegar a fin de mes puedes gastar unos ${fmtBs(perDay, currency)} por día.` };
+}
+
+function CopilotGreeting({ state, hasAccounts }) {
+  const today = new Date().toLocaleDateString("es-BO", { weekday: "long", day: "numeric", month: "long" });
+  const message = copilotMessage(state, hasAccounts);
+  const firstName = String(state.profile.name || "").trim().split(/\s+/)[0];
+  return <header className="flex items-center gap-3 sm:gap-5">
+    <div aria-hidden="true" className="relative grid h-[84px] w-[84px] sm:h-24 sm:w-24 shrink-0 place-items-center rounded-full bg-teal shadow-[0_14px_30px_-12px_rgba(31,92,86,0.55)] overflow-hidden">
+      <div className="absolute inset-x-0 -top-1/3 h-2/3 rounded-full bg-white/10 blur-xl" />
+      <CopilotBot mood={message.mood} size={70} className="relative mt-2 w-[70%] h-auto" />
+    </div>
+    <div className="min-w-0 flex-1">
+      <p className="text-ink-soft text-xs sm:text-sm first-letter:uppercase">{today}</p>
+      <h1 className="font-display text-xl sm:text-2xl md:text-3xl font-semibold leading-tight">{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
+      <p className="bot-bubble relative mt-2 inline-block rounded-2xl rounded-tl-md bg-paper-raised px-3 py-2 text-sm text-ink ring-1 ring-line/70">{message.text}</p>
+    </div>
+  </header>;
 }
 
 function greeting() {

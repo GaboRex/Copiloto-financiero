@@ -75,6 +75,11 @@ body {
 .stagger > *:nth-child(7) { animation-delay: 270ms; }
 .stagger > *:nth-child(n + 8) { animation-delay: 300ms; }
 
+/* Cambio de pestaña: el contenido nuevo entra con un fundido corto. */
+@keyframes cf-tab-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tab-panel { animation: cf-tab-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .tab-panel { animation: none; } }
+
 /* Esqueleto de carga */
 .skeleton {
   background: linear-gradient(90deg, rgb(var(--paper-raised)) 0%, rgb(var(--paper)) 50%, rgb(var(--paper-raised)) 100%);

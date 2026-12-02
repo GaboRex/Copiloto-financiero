@@ -79,6 +79,7 @@ export function NotificationPrompt() {
 }
 
 const PREFS = [
+  { key: "daily", label: "Recordatorio nocturno", hint: "A las 20:00, si ese día no registraste nada." },
   { key: "payday", label: "Día de cobro", hint: "Cuando toca registrar un ingreso recurrente." },
   { key: "due", label: "Pagos fijos", hint: "El día antes de que venza un gasto recurrente." },
   { key: "budgets", label: "Presupuestos", hint: "Cuando una partida pasa el 80 % o se excede." },
@@ -126,7 +127,7 @@ export function AppAndNotificationsCard() {
           <p className="text-sm font-medium">Avisos en este dispositivo</p>
           {!push.signedIn ? <p className="text-xs text-ink-soft mt-0.5">Los avisos necesitan una cuenta. En modo invitado verás los recordatorios al abrir la app.</p>
             : push.subscribed ? <>
-              <p className="text-xs text-ink-soft mt-0.5">Activados. Llegan cerca de las 9:00 de la mañana.</p>
+              <p className="text-xs text-ink-soft mt-0.5">Activados. Llegan cerca de las 9:00 y, si ese día no registraste nada, a las 20:00.</p>
               <Button size="sm" variant="secondary" className="mt-2" disabled={push.busy} onClick={push.disable}>Desactivar en este dispositivo</Button>
             </> : ["default", "granted"].includes(push.availability) ? <>
               <p className="text-xs text-ink-soft mt-0.5">Te avisamos aunque no abras la app.</p>

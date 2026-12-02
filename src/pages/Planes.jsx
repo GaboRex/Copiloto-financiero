@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { BudgetsPanel } from "../components/budgets/BudgetsPanel.jsx";
 import { useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { CalendarRange, Landmark, LifeBuoy, Plus, Target } from "lucide-react";
 import { useFinanceState, useFinanceDispatch } from "../context/FinanceContext.jsx";
 import { Card, Button, Modal, Field, Input, ProgressBar } from "../components/ui/primitives.jsx";
 import { GoalCard, DebtCard } from "../components/finance/cards.jsx";
@@ -12,10 +12,10 @@ import { fmtBs, fmtPct } from "../services/financial/format.js";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 
 const TABS = [
-  { id: "presupuestos", label: "Presupuestos" },
-  { id: "objetivos", label: "Objetivos" },
-  { id: "emergencia", label: "Fondo de emergencia" },
-  { id: "deudas", label: "Deudas" },
+  { id: "presupuestos", label: "Presupuestos", short: "Presupuestos", icon: CalendarRange },
+  { id: "objetivos", label: "Objetivos", short: "Objetivos", icon: Target },
+  { id: "emergencia", label: "Fondo de emergencia", short: "Emergencia", icon: LifeBuoy },
+  { id: "deudas", label: "Deudas", short: "Deudas", icon: Landmark },
 ];
 
 function currencyLabel(currency) {
@@ -23,30 +23,57 @@ function currencyLabel(currency) {
 }
 
 export default function Planes() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   // Presupuestos primero: es lo que más se usa en el día a día.
-  const [tab, setTab] = useState(params.get("tab") || (params.get("nuevo") ? "objetivos" : "presupuestos"));
+  const initial = params.get("tab") || (params.get("nuevo") ? "objetivos" : "presupuestos");
+  const [tab, setTab] = useState(TABS.some((t) => t.id === initial) ? initial : "presupuestos");
+  const index = TABS.findIndex((t) => t.id === tab);
+
+  // La pestaña queda en la URL (sin apilar historial) para volver al mismo lugar.
+  function choose(id) {
+    if (id === tab) return;
+    setTab(id);
+    setParams({ tab: id }, { replace: true });
+  }
+  // Flechas izquierda/derecha entre pestañas (patrón de tablist accesible).
+  function onKeyDown(event) {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = TABS[(index + step + TABS.length) % TABS.length];
+    choose(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-display text-2xl font-semibold">Planes</h1>
-      <div role="tablist" aria-label="Secciones de planes" className="flex gap-1 border-b border-line overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 [scrollbar-width:none]">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`shrink-0 whitespace-nowrap px-3 min-h-[44px] text-sm -mb-px border-b-2 focus-visible:outline-none focus-visible:bg-paper-raised ${tab === t.id ? "border-teal text-ink font-medium" : "border-transparent text-ink-soft hover:text-ink"}`}
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Control segmentado: las 4 pestañas caben siempre (sin scroll lateral) y un
+          indicador se desliza bajo la activa. */}
+      <div role="tablist" aria-label="Secciones de planes" onKeyDown={onKeyDown}
+        className="relative grid grid-cols-4 rounded-xl bg-paper-raised p-1 sm:max-w-xl">
+        <span aria-hidden="true"
+          className="absolute top-1 bottom-1 left-1 rounded-lg bg-paper shadow-sm ring-1 ring-line/60 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+          style={{ width: "calc((100% - 0.5rem) / 4)", transform: `translateX(${index * 100}%)` }} />
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={active} aria-controls="planes-panel"
+              tabIndex={active ? 0 : -1} onClick={() => choose(t.id)}
+              className={`relative z-10 flex min-h-[52px] sm:min-h-[44px] flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg px-1 text-[11px] sm:text-sm leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${active ? "text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}>
+              <Icon size={17} aria-hidden="true" className={active ? "text-teal" : ""} />
+              <span className="truncate max-w-full"><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></span>
+            </button>
+          );
+        })}
       </div>
-      {tab === "presupuestos" && <BudgetsPanel />}
-      {tab === "objetivos" && <Objetivos autoOpen={Boolean(params.get("nuevo"))} />}
-      {tab === "emergencia" && <FondoEmergencia />}
-      {tab === "deudas" && <Deudas />}
+      <div key={tab} id="planes-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="tab-panel">
+        {tab === "presupuestos" && <BudgetsPanel />}
+        {tab === "objetivos" && <Objetivos autoOpen={Boolean(params.get("nuevo"))} />}
+        {tab === "emergencia" && <FondoEmergencia />}
+        {tab === "deudas" && <Deudas />}
+      </div>
       <SectionGuide section="plans" />
     </div>
   );

@@ -329,3 +329,28 @@ test("notificaciones: avisos de presupuesto y como máximo dos por día", async 
   // Al día siguiente sale el que quedó pendiente.
   assert.deepEqual((await claim(db, "2026-12-13T13:00:00Z")).filter((row) => row.user_id === A).map((row) => row.key), ["budget-warning:i-taxi"]);
 });
+
+test("notificaciones: recordatorio nocturno solo si ese día no registraste nada", async () => {
+  const db = await freshDb();
+  await seed(db);
+  await rpc(db, A, "save_push_subscription", { p_endpoint: `https://push.example.test/d-${A}`, p_p256dh: "k", p_auth: "a", p_timezone: "America/La_Paz" });
+  const keys = async (when) => (await claim(db, when)).filter((row) => row.user_id === A).map((row) => row.key);
+
+  // Por la mañana nunca sale el diario.
+  assert.ok(!(await keys("2026-12-05T13:00:00Z")).some((key) => key.startsWith("daily:")));
+  // 20:00 en La Paz del 5 de diciembre (00:00 UTC del 6): sin movimientos ese día.
+  const night = (await claim(db, "2026-12-06T00:00:00Z")).filter((row) => row.user_id === A);
+  assert.deepEqual(night.map((row) => row.key), ["daily:2026-12-05"]);
+  assert.equal(night[0].url, "/movimientos?nuevo=gasto");
+  // No se repite si el cron de la noche corre otra vez.
+  assert.deepEqual(await keys("2026-12-06T01:00:00Z"), []);
+
+  // Con un gasto registrado el 6, esa noche no hay aviso.
+  await rpc(db, A, "apply_finance_changes", { p_changes: { upsert: { transactions: [{ id: "t-hoy", type: "gasto", amount: 20, accountId: "cash", date: "2026-12-06", category: "comida" }] } }, p_expected_revision: 1, p_operation_id: "gasto-hoy" });
+  assert.deepEqual(await keys("2026-12-07T00:00:00Z"), []);
+
+  // Desactivado en preferencias, tampoco.
+  await rpc(db, A, "save_notification_settings", { p_settings: { daily: false } });
+  assert.equal((await rpc(db, A, "get_notification_settings")).daily, false);
+  assert.deepEqual(await keys("2026-12-08T00:00:00Z"), []);
+});

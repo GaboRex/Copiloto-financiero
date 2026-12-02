@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CalendarClock, CalendarDays, PenLine, Wallet, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, Moon, PenLine, Wallet, X } from "lucide-react";
 import { useFinanceState } from "../../context/FinanceContext.jsx";
 import { Button, IconButton, Modal } from "../ui/primitives.jsx";
 import { TransactionForm } from "../finance/TransactionForm.jsx";
@@ -12,6 +12,7 @@ const LOOK = {
   payday: { icon: Wallet, tone: "bg-teal/10 text-teal", border: "border-teal/30" },
   due: { icon: CalendarClock, tone: "bg-ochre/15 text-ochre-ink", border: "border-ochre/40" },
   budget: { icon: AlertTriangle, tone: "bg-ochre/15 text-ochre-ink", border: "border-ochre/40" },
+  today: { icon: Moon, tone: "bg-teal/10 text-teal", border: "border-teal/30" },
   inactive: { icon: PenLine, tone: "bg-paper-raised text-ink-soft", border: "border-line" },
   month: { icon: CalendarDays, tone: "bg-paper-raised text-ink-soft", border: "border-line" },
 };

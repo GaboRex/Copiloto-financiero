@@ -9,6 +9,7 @@ import { summarizeBudgets } from "./budgets.js";
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const PAYDAY_WINDOW_DAYS = 3; // el recordatorio de cobro sigue visible 3 días después de la fecha
 export const INACTIVITY_DAYS = 5;
+export const EVENING_HOUR = 19; // desde esta hora se sugiere anotar lo del día
 
 const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 const daysInMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
@@ -87,6 +88,17 @@ export function getReminders(state, referenceDate = new Date()) {
 
   // 4. Inactividad: varios días sin registrar movimientos reales.
   const real = transactions.filter(isRealUserTransaction);
+  // 4b. Por la noche, si hoy no registraste nada (gasto, ingreso ni traspaso).
+  const loggedToday = transactions.some((transaction) => String(transaction.date).slice(0, 10) === todayIso
+    && (isRealUserTransaction(transaction) || transaction.type === "transferencia"));
+  const lastReal = real.reduce((latest, transaction) => (String(transaction.date) > latest ? String(transaction.date).slice(0, 10) : latest), "");
+  const idleDays = lastReal ? Math.floor((parseDate(todayIso) - parseDate(lastReal)) / 86400000) : 0;
+  if (referenceDate.getHours() >= EVENING_HOUR && !loggedToday && idleDays < INACTIVITY_DAYS) reminders.push({
+    key: `today:${todayIso}`, kind: "today", priority: 6,
+    title: "¿Cómo te fue hoy?",
+    body: "Hoy no registraste movimientos. Anota tus gastos del día en un minuto.",
+    action: { type: "register", label: "Registrar gasto", payload: { type: "gasto" } },
+  });
   if (real.length) {
     const last = real.reduce((latest, transaction) => (String(transaction.date) > latest ? String(transaction.date).slice(0, 10) : latest), "");
     const idle = Math.floor((parseDate(todayIso) - parseDate(last)) / 86400000);
