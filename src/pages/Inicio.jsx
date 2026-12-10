@@ -8,6 +8,8 @@ import { FinancialScoreGauge } from "../components/finance/FinancialScoreGauge.j
 import { InsightCard } from "../components/finance/cards.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 import { CopilotBot } from "../components/brand/CopilotBot.jsx";
+import { MonthPaceCard } from "../components/finance/MonthPace.jsx";
+import { getMonthPace } from "../services/financial/pace.js";
 import { isRealUserTransaction } from "../services/financial/ledger.js";
 import { useCountUp } from "../hooks/useCountUp.js";
 import { BudgetsOverview } from "../components/budgets/BudgetsPanel.jsx";
@@ -34,6 +36,7 @@ export default function Inicio() {
   return <div className="flex flex-col gap-5 md:gap-6 stagger">
     <CopilotGreeting state={state} hasAccounts={hasAccounts} />
     {hasAccounts ? <AvailableHero state={state} navigate={navigate} onPurchase={() => setPurchase(true)} /> : null}
+    {hasAccounts ? <MonthPaceCard /> : null}
     <RemindersStack max={2} />
     <NotificationPrompt />
     <InstallAppCard />
@@ -71,14 +74,15 @@ function copilotMessage(state, hasAccounts) {
   const loggedToday = state.transactions.some((transaction) => String(transaction.date).slice(0, 10) === todayIso
     && (isRealUserTransaction(transaction) || transaction.type === "transferencia"));
   const { available } = calculateAvailableMoney(state);
+  const pace = getMonthPace(state);
   const now = new Date();
-  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
-  const perDay = available / daysLeft;
   const currency = state.profile.currency;
   if (available < 0) return { mood: "thinking", text: "Ojo: lo que tienes comprometido supera tu saldo. Revisemos tus pagos." };
   if (now.getHours() >= 19 && !loggedToday) return { mood: "thinking", text: "¿Anotaste lo de hoy? Te toma un minuto." };
-  if (loggedToday) return { mood: "happy", text: `¡Bien! Ya registraste lo de hoy. Te quedan unos ${fmtBs(perDay, currency)} por día hasta fin de mes.` };
-  return { mood: "happy", text: `Para llegar a fin de mes puedes gastar unos ${fmtBs(perDay, currency)} por día.` };
+  if (pace.status === "riesgo" || pace.status === "excedido") return { mood: "thinking", text: "Este mes vas rápido con los gastos. Unos días tranquilos y lo equilibramos." };
+  if (pace.status === "adelantado") return { mood: "idle", text: "Hubo gastos fuertes estos días, pero el mes aún se equilibra. Vamos con calma." };
+  if (loggedToday) return { mood: "happy", text: `¡Bien! Ya registraste lo de hoy. Vas a buen ritmo este mes.` };
+  return { mood: "happy", text: `Vas a buen ritmo: hoy puedes gastar unos ${fmtBs(pace.perDay, currency)} con tranquilidad.` };
 }
 
 function CopilotGreeting({ state, hasAccounts }) {
