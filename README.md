@@ -113,6 +113,15 @@ Configuración única:
 
 La función SQL `claim_due_push_reminders()` decide qué enviar (máximo 2 avisos por persona y día, sin repetir gracias a `notification_log`) y solo la puede ejecutar `service_role`. En iPhone los avisos requieren iOS 16.4+ y la app instalada; en modo invitado solo hay recordatorios dentro de la app.
 
+### Copiloto con IA (Gemini, opcional)
+
+La persona lo activa en el Copiloto (**Respuestas con IA**). La app arma un resumen agregado (`src/services/copilot/snapshot.js`: sin nombres de cuentas, descripciones ni datos personales) y llama a la Edge Function `copilot-chat`, que verifica la sesión, descuenta la cuota diaria (`claim_copilot_question()`) y consulta a Gemini. Las cifras siempre salen de la app; si la IA falla, responde el motor de reglas.
+
+1. Ejecutar `supabase/migrations/202612100001_copilot_ai.sql` en el SQL Editor.
+2. Crear una clave en Google AI Studio (API keys).
+3. **Edge Functions → Deploy a new function → Via Editor:** nombre `copilot-chat`, con dos archivos: `index.ts` y `prompt.js` (de `supabase/functions/copilot-chat/`). Dejar **Verify JWT** activado. Con CLI: `npx supabase functions deploy copilot-chat`.
+4. **Edge Functions → Secrets:** `GEMINI_API_KEY`. Opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-latest`), `COPILOT_DAILY_LIMIT` (por defecto 30) y `ALLOWED_ORIGINS` (p. ej. la URL de Vercel y `http://localhost:5173`).
+
 ## Migración del navegador
 
 Después del primer acceso, la app detecta `copiloto-financiero:estado-financiero-v1`, excluye datos de demostración, normaliza el esquema y muestra un resumen. La importación usa una huella SHA-256 y un identificador estable; la función PostgreSQL rechaza la mezcla automática si ya existen datos remotos. La copia local nunca se elimina automáticamente.

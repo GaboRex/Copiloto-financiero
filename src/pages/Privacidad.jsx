@@ -7,7 +7,7 @@ import { CREDITS, SiteFooter } from "../components/SiteFooter.jsx";
 // con Google en modo producción). Describe lo que la app hace realmente.
 // Si se define un correo de contacto, se muestra como vía principal.
 const CONTACT_EMAIL = "";
-const LAST_UPDATED = "noviembre de 2026";
+const LAST_UPDATED = "diciembre de 2026";
 
 function Section({ title, children }) {
   return <section className="mt-8">
@@ -56,6 +56,11 @@ export default function Privacidad() {
       <Section title="Dónde se guardan y quién los procesa">
         <p>Con cuenta, tus datos se guardan en una base de datos de <strong className="text-ink">Supabase</strong>, protegida para que cada usuario solo pueda acceder a sus propios registros. La aplicación se publica en <strong className="text-ink">Vercel</strong> y el inicio de sesión lo gestiona <strong className="text-ink">Google</strong> a través de Supabase. Estos proveedores procesan los datos solo para prestar su servicio.</p>
         <p>En tu navegador guardamos la sesión iniciada y algunas preferencias (por ejemplo, el modo invitado). No usamos cookies de seguimiento ni herramientas de analítica publicitaria.</p>
+      </Section>
+
+      <Section title="Copiloto con IA (opcional)">
+        <p>Si activas <strong className="text-ink">Respuestas con IA</strong> en el Copiloto, cada pregunta se envía a <strong className="text-ink">Google Gemini</strong> junto con un resumen de cifras calculado por la app: saldo total, gastos por categoría, ritmo del mes, pagos próximos, objetivos y presupuestos. Nunca se envían tu nombre, tu email, los nombres de tus cuentas o bancos ni las descripciones de tus movimientos.</p>
+        <p>Usamos el plan gratuito de la API de Gemini, en el que Google puede usar lo enviado para mejorar sus productos. No guardamos tus preguntas ni las respuestas; solo contamos cuántas preguntas haces al día para limitar el uso. Está desactivado por defecto y puedes apagarlo en cualquier momento.</p>
       </Section>
 
       <Section title="Uso de datos de Google">
