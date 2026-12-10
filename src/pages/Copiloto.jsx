@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, Lightbulb, Sparkles, ShieldCheck } from "lucide-react";
+import { ArrowUp, Bot, Sparkles, ShieldCheck } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
-import { Card, Input, Button, Modal } from "../components/ui/primitives.jsx";
+import { Button, Modal } from "../components/ui/primitives.jsx";
+import { CopilotBot } from "../components/brand/CopilotBot.jsx";
 import { answerQuestion } from "../services/financial/copilotEngine.js";
 import { buildCopilotSnapshot } from "../services/copilot/snapshot.js";
 import { aiSupported, appCalculationFor, askCopilotAI, readAiPreference, saveAiPreference } from "../services/copilot/aiClient.js";
@@ -17,6 +18,10 @@ const SUGERENCIAS = [
   "¿Qué deuda debería priorizar?",
 ];
 
+// Alto del chat: toda la pantalla menos la cabecera y la barra inferior (móvil)
+// o el margen de la página (escritorio), para que solo se desplacen los mensajes.
+const CHAT_HEIGHT = "h-[calc(100dvh-3.4rem-1.25rem-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-[calc(100dvh-4rem)]";
+
 export default function Copiloto() {
   const state = useFinanceState();
   // La IA necesita una cuenta iniciada (la Edge Function verifica la sesión).
@@ -25,16 +30,16 @@ export default function Copiloto() {
   const [aiPreference, setAiPreference] = useState(() => readAiPreference());
   const aiEnabled = canUseAi && aiPreference;
   const [consentOpen, setConsentOpen] = useState(false);
-  const [messages, setMessages] = useState([
-    { role: "bot", text: `Hola${firstName ? `, ${firstName}` : ""}. Soy tu copiloto financiero. Pregúntame lo que quieras sobre tu dinero.` },
-  ]);
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [quota, setQuota] = useState(null);
-  const endRef = useRef(null);
+  const scrollRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const box = scrollRef.current;
+    if (box && messages.length) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   }, [messages, pending]);
 
   function setAi(enabled) {
@@ -46,7 +51,7 @@ export default function Copiloto() {
     const q = (text ?? input).trim();
     if (!q || pending) return;
     setInput("");
-    const history = messages.slice(1);
+    const history = messages;
     setMessages((m) => [...m, { role: "user", text: q }]);
 
     if (!aiEnabled) {
@@ -66,67 +71,75 @@ export default function Copiloto() {
     }
   }
 
+  const empty = messages.length === 0;
+
   return (
-    <div className="flex flex-col gap-4 h-[calc(100dvh-9rem)] md:h-[calc(100dvh-6rem)]">
-      <div className="flex items-center justify-between gap-3">
+    <div className={`flex flex-col ${CHAT_HEIGHT}`}>
+      <div className="flex items-center justify-between gap-2 pb-3">
         <h1 className="font-display text-2xl font-semibold">Copiloto</h1>
-        {canUseAi ? <button type="button" role="switch" aria-checked={aiEnabled} onClick={() => (aiEnabled ? setAi(false) : setConsentOpen(true))}
-          className={`inline-flex items-center gap-2 rounded-full border px-3 min-h-[40px] text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${aiEnabled ? "border-teal/40 bg-teal/10 text-teal" : "border-line text-ink-soft hover:text-ink"}`}>
-          <Sparkles size={15} aria-hidden="true" />Respuestas con IA
-          <span aria-hidden="true" className={`relative h-5 w-9 rounded-full transition-colors ${aiEnabled ? "bg-teal" : "bg-line"}`}>
-            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-paper shadow transition-transform ${aiEnabled ? "translate-x-[18px]" : "translate-x-0.5"}`} />
-          </span>
-        </button> : null}
+        <div className="flex items-center gap-1">
+          {canUseAi ? <button type="button" role="switch" aria-checked={aiEnabled} aria-label="Respuestas con IA" onClick={() => (aiEnabled ? setAi(false) : setConsentOpen(true))}
+            className={`inline-flex items-center gap-2 rounded-full border pl-3 pr-1.5 min-h-[40px] text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${aiEnabled ? "border-teal/40 bg-teal/10 text-teal" : "border-line text-ink-soft hover:text-ink"}`}>
+            <Sparkles size={15} aria-hidden="true" /><span>IA</span>
+            <span aria-hidden="true" className={`relative h-6 w-10 rounded-full transition-colors ${aiEnabled ? "bg-teal" : "bg-line"}`}>
+              <span className={`absolute top-1 h-4 w-4 rounded-full bg-paper shadow transition-transform ${aiEnabled ? "translate-x-5" : "translate-x-1"}`} />
+            </span>
+          </button> : null}
+          <SectionGuide section="copilot" compact />
+        </div>
       </div>
 
-      <Card className="flex-1 flex flex-col overflow-hidden !p-0">
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3" aria-live="polite">
-          {messages.map((m, i) => (
-            <div key={i} className={`flex gap-2 animate-fade-in-up ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              {m.role === "bot" && <Bot size={18} className="text-teal shrink-0 mt-1" aria-hidden="true" />}
-              <div className={`max-w-[85%] sm:max-w-[80%] text-sm leading-relaxed px-3.5 py-2.5 whitespace-pre-line ${m.role === "user" ? "bg-ink text-paper rounded-2xl rounded-br-md" : "bg-paper-raised rounded-2xl rounded-bl-md"}`}>
-                {m.notice ? <p className="mb-1.5 text-xs text-ochre-ink">{m.notice}</p> : null}
-                {m.text}
-                {m.source ? <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-soft">
-                  {m.source === "ia" ? <><Sparkles size={11} aria-hidden="true" />Con IA · cifras de la app</> : "Calculado por la app"}
-                </p> : null}
+      {/* En móvil el chat ocupa todo el ancho; en escritorio, una tarjeta. */}
+      <section aria-label="Conversación con el Copiloto" className="-mx-4 sm:mx-0 flex flex-1 min-h-0 flex-col overflow-hidden border-y sm:border sm:rounded-2xl border-line bg-paper sm:shadow-card">
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" aria-live="polite">
+          {empty ? <EmptyState firstName={firstName} aiEnabled={aiEnabled} onAsk={enviar} /> : <div className="flex flex-col gap-3">
+            {messages.map((m, i) => m.role === "user"
+              ? <div key={i} className="flex justify-end animate-fade-in-up">
+                <p className="max-w-[85%] rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-[0.95rem] leading-relaxed text-paper whitespace-pre-line">{m.text}</p>
               </div>
-              {m.role === "user" && <User size={18} className="text-ink-soft shrink-0 mt-1" aria-hidden="true" />}
-            </div>
-          ))}
-          {pending ? <div className="flex gap-2 justify-start animate-fade-in-up">
-            <Bot size={18} className="text-teal shrink-0 mt-1" aria-hidden="true" />
-            <div className="bg-paper-raised rounded-2xl rounded-bl-md px-3.5 py-3 flex items-center gap-1.5" role="status" aria-label="El Copiloto está pensando">
-              {[0, 1, 2].map((dot) => <span key={dot} className="h-2 w-2 rounded-full bg-ink-soft/60 motion-safe:animate-bounce" style={{ animationDelay: `${dot * 140}ms` }} />)}
-            </div>
-          </div> : null}
-          <div ref={endRef} />
+              : <div key={i} className="flex items-end gap-2 animate-fade-in-up">
+                <BotAvatar />
+                <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-paper-raised px-3.5 py-2.5 text-[0.95rem] leading-relaxed whitespace-pre-line">
+                  {m.notice ? <p className="mb-1.5 text-xs text-ochre-ink">{m.notice}</p> : null}
+                  {m.text}
+                  <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-soft">
+                    {m.source === "ia" ? <><Sparkles size={11} aria-hidden="true" />Con IA · cifras de la app</> : "Calculado por la app"}
+                  </p>
+                </div>
+              </div>)}
+            {pending ? <div className="flex items-end gap-2 animate-fade-in-up">
+              <BotAvatar />
+              <div className="rounded-2xl rounded-bl-md bg-paper-raised px-4 py-3.5 flex items-center gap-1.5" role="status" aria-label="El Copiloto está pensando">
+                {[0, 1, 2].map((dot) => <span key={dot} className="h-2 w-2 rounded-full bg-ink-soft/60 motion-safe:animate-bounce" style={{ animationDelay: `${dot * 140}ms` }} />)}
+              </div>
+            </div> : null}
+          </div>}
         </div>
 
-        <details className="px-4 sm:px-5 pb-3" open={messages.length <= 1}>
-          <summary className="text-xs font-medium cursor-pointer flex items-center gap-1.5 mb-2"><Lightbulb size={13} aria-hidden="true" /> Sugerencias</summary>
-          <div className="flex flex-wrap gap-2">
-            {SUGERENCIAS.map((s) => (
-              <button key={s} disabled={pending} onClick={() => enviar(s)} className="text-sm border border-line-strong/60 rounded-full px-3.5 py-2 min-h-[40px] text-left hover:bg-paper-raised disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                {s}
-              </button>
-            ))}
+        {/* Sugerencias en una fila deslizable cuando ya hay conversación. */}
+        {!empty ? <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sugerencias">
+          {SUGERENCIAS.map((s) => <button key={s} type="button" disabled={pending} onClick={() => enviar(s)}
+            className="shrink-0 whitespace-nowrap rounded-full border border-line px-3 min-h-[36px] text-xs text-ink-soft hover:text-ink hover:bg-paper-raised disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{s}</button>)}
+        </div> : null}
+
+        <form onSubmit={(e) => { e.preventDefault(); enviar(); inputRef.current?.focus(); }} className="border-t border-line px-3 pt-2.5 pb-2 sm:px-4">
+          <div className="flex items-end gap-2 rounded-3xl border border-line bg-paper-raised/60 pl-4 pr-1.5 py-1.5 focus-within:border-teal/60 focus-within:ring-2 focus-within:ring-teal/20">
+            <textarea ref={inputRef} rows={1} aria-label="Pregunta para el Copiloto" maxLength={600} value={input} enterKeyHint="send"
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(); } }}
+              placeholder="Pregúntale algo a tu copiloto…"
+              className="flex-1 resize-none bg-transparent py-2 text-base leading-6 max-h-32 [field-sizing:content] placeholder:text-ink-soft/80 focus:outline-none" />
+            <button type="submit" disabled={pending || !input.trim()} aria-label="Enviar pregunta"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand transition active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-paper">
+              <ArrowUp size={19} aria-hidden="true" />
+            </button>
           </div>
-        </details>
-
-        <form onSubmit={(e) => { e.preventDefault(); enviar(); }} className="flex gap-2 p-3 border-t border-line">
-          <Input aria-label="Pregunta para el Copiloto" className="flex-1" maxLength={600} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Pregúntale algo a tu copiloto..." />
-          <Button type="submit" size="md" disabled={pending || !input.trim()} aria-label="Enviar pregunta al Copiloto">
-            <Send size={15} aria-hidden="true" />
-          </Button>
+          <p className="mt-1.5 px-1 text-[11px] text-ink-soft">
+            {aiEnabled ? "Con IA: las cifras salen de la app y Gemini las explica." : "Respuestas calculadas con tus datos."} Revisa antes de decidir.
+            {quota ? ` · ${quota.used}/${quota.limit} hoy` : ""}
+          </p>
         </form>
-      </Card>
-
-      <p className="text-ink-soft text-xs">
-        {aiEnabled ? "Con IA, las cifras siguen saliendo de la app; la IA solo las explica." : "Las respuestas usan los datos que registraste."} Revisa los supuestos antes de decidir.
-        {quota ? ` Hoy: ${quota.used} de ${quota.limit} preguntas con IA.` : ""}
-      </p>
-      <SectionGuide section="copilot" />
+      </section>
 
       <Modal open={consentOpen} onClose={() => setConsentOpen(false)} title="Respuestas con IA">
         <div className="flex flex-col gap-4 text-sm">
@@ -147,4 +160,26 @@ export default function Copiloto() {
       </Modal>
     </div>
   );
+}
+
+function BotAvatar() {
+  return <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal/15 text-teal"><Bot size={15} /></span>;
+}
+
+// Pantalla inicial: la mascota saluda y las sugerencias están a un toque.
+function EmptyState({ firstName, aiEnabled, onAsk }) {
+  return <div className="flex min-h-full flex-col items-center justify-center gap-4 sm:gap-5 py-1 text-center">
+    <div className="relative grid h-20 w-20 sm:h-24 sm:w-24 shrink-0 place-items-center rounded-full bg-teal shadow-[0_14px_30px_-12px_rgba(31,92,86,0.55)] overflow-hidden">
+      <div aria-hidden="true" className="absolute inset-x-0 -top-1/3 h-2/3 rounded-full bg-white/10 blur-xl" />
+      <CopilotBot mood="happy" size={80} className="relative mt-2 w-[70%] h-auto" />
+    </div>
+    <div>
+      <p className="font-display text-xl font-semibold">Hola{firstName ? `, ${firstName}` : ""}</p>
+      <p className="mt-1 text-sm text-ink-soft max-w-xs mx-auto">Pregúntame lo que quieras sobre tu dinero.{aiEnabled ? " Estoy usando IA para explicarte mejor." : ""}</p>
+    </div>
+    <div className="grid w-full max-w-lg grid-cols-1 sm:grid-cols-2 gap-2">
+      {SUGERENCIAS.map((s) => <button key={s} type="button" onClick={() => onAsk(s)}
+        className="rounded-xl border border-line bg-paper px-3.5 py-2.5 min-h-[44px] text-left text-sm transition hover:bg-paper-raised hover:border-line-strong/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{s}</button>)}
+    </div>
+  </div>;
 }

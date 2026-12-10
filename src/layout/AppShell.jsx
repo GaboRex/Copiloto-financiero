@@ -31,7 +31,8 @@ export function AppShell() {
           <div key={location.pathname} className="animate-fade-in-up">
             <Outlet />
           </div>
-          <SiteFooter />
+          {/* El chat del Copiloto ocupa toda la pantalla: sin pie de página. */}
+          {location.pathname !== "/copiloto" ? <SiteFooter /> : null}
         </main>
       </div>
       <BottomNav />
