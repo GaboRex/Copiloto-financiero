@@ -7,7 +7,7 @@
 //
 // Secretos (Supabase > Edge Functions > Secrets):
 //   GEMINI_API_KEY            obligatorio (Google AI Studio)
-//   GEMINI_MODEL              opcional, por defecto "gemini-flash-latest"
+//   GEMINI_MODEL              opcional, por defecto "gemini-flash-lite-latest" (rápido)
 //   COPILOT_DAILY_LIMIT       opcional, preguntas por persona y día (por defecto 30)
 //   ALLOWED_ORIGINS           opcional, orígenes permitidos separados por coma
 // SUPABASE_URL y SUPABASE_ANON_KEY los provee Supabase automáticamente.
@@ -62,26 +62,35 @@ Deno.serve(async (request) => {
   }
   if (Number(used) > limit) return reply({ error: `Llegaste al máximo de ${limit} preguntas con IA por hoy. Mañana se renueva.`, code: "quota" }, 429);
 
-  // 4. Gemini.
-  const model = env("GEMINI_MODEL", "gemini-flash-latest");
+  // 4. Gemini. Primero pidiendo "pensar poco" (rápido); si el modelo no acepta ese
+  //    ajuste (400), se reintenta una vez sin él.
+  const model = env("GEMINI_MODEL", "gemini-flash-lite-latest");
+  const deadline = Date.now() + 50000;
+  const callGemini = (lowThinking: boolean) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
+    body: JSON.stringify(buildGeminiRequest(checked.value, { lowThinking })),
+    signal: AbortSignal.timeout(Math.max(5000, deadline - Date.now())),
+  });
   let geminiResponse: Response;
+  const started = Date.now();
   try {
-    geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
-      body: JSON.stringify(buildGeminiRequest(checked.value)),
-      signal: AbortSignal.timeout(25000),
-    });
+    geminiResponse = await callGemini(true);
+    if (geminiResponse.status === 400) {
+      console.warn("Gemini rechazó thinkingConfig; reintento sin él", (await geminiResponse.text()).slice(0, 300));
+      geminiResponse = await callGemini(false);
+    }
   } catch (error) {
-    console.error("Gemini sin respuesta", error);
-    return reply({ error: "La IA no respondió a tiempo.", code: "upstream" }, 504);
+    console.error("Gemini sin respuesta", model, `${Date.now() - started} ms`, error);
+    return reply({ error: "La IA tardó demasiado en responder.", code: "upstream" }, 504);
   }
   if (!geminiResponse.ok) {
     // No se reenvía el detalle de Google al navegador; queda en los logs.
-    console.error("Gemini", geminiResponse.status, (await geminiResponse.text()).slice(0, 500));
+    console.error("Gemini", model, geminiResponse.status, (await geminiResponse.text()).slice(0, 500));
     const busy = geminiResponse.status === 429;
     return reply({ error: busy ? "La IA está saturada en este momento." : "La IA no pudo responder.", code: busy ? "busy" : "upstream" }, busy ? 503 : 502);
   }
+  console.log("Gemini ok", model, `${Date.now() - started} ms`);
   const answer = extractText(await geminiResponse.json());
   if (!answer) return reply({ error: "La IA no devolvió una respuesta.", code: "empty" }, 502);
   return reply({ answer, used: Number(used), limit });

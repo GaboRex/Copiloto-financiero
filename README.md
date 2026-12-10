@@ -120,7 +120,7 @@ La persona lo activa en el Copiloto (**Respuestas con IA**). La app arma un resu
 1. Ejecutar `supabase/migrations/202612100001_copilot_ai.sql` en el SQL Editor.
 2. Crear una clave en Google AI Studio (API keys).
 3. **Edge Functions → Deploy a new function → Via Editor:** nombre `copilot-chat`, con dos archivos: `index.ts` y `prompt.js` (de `supabase/functions/copilot-chat/`). Dejar **Verify JWT** activado. Con CLI: `npx supabase functions deploy copilot-chat`.
-4. **Edge Functions → Secrets:** `GEMINI_API_KEY`. Opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-latest`), `COPILOT_DAILY_LIMIT` (por defecto 30) y `ALLOWED_ORIGINS` (p. ej. la URL de Vercel y `http://localhost:5173`).
+4. **Edge Functions → Secrets:** `GEMINI_API_KEY`. Opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-lite-latest`, el más rápido; los modelos Flash "con razonamiento" pueden tardar demasiado), `COPILOT_DAILY_LIMIT` (por defecto 30) y `ALLOWED_ORIGINS` (p. ej. la URL de Vercel y `http://localhost:5173`).
 
 ## Migración del navegador
 

@@ -50,6 +50,12 @@ test("la petición se valida y se recorta antes de llegar a Gemini", () => {
   assert.match(request.contents.at(-1).parts[0].text, /RESUMEN DE MIS FINANZAS[\s\S]*MI PREGUNTA:\n¿Cómo voy\?/);
 });
 
+test("se puede pedir a Gemini que piense poco para responder rápido", () => {
+  const value = validateRequest({ question: "¿Cómo voy?", snapshot: { a: 1 } }).value;
+  assert.deepEqual(buildGeminiRequest(value, { lowThinking: true }).generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  assert.equal(buildGeminiRequest(value).generationConfig.thinkingConfig, undefined, "el reintento va sin ese ajuste");
+});
+
 test("de la respuesta de Gemini solo se toma el texto final", () => {
   assert.equal(extractText({ candidates: [{ content: { parts: [{ text: "pensando...", thought: true }, { text: "Vas bien " }, { text: "este mes." }] } }] }), "Vas bien este mes.");
   assert.equal(extractText({}), "");

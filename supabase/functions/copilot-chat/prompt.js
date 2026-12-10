@@ -34,8 +34,10 @@ export function validateRequest(body) {
   return { ok: true, value: { question, snapshotText, appAnswer, history } };
 }
 
-// Cuerpo para la API generateContent de Gemini.
-export function buildGeminiRequest({ question, snapshotText, appAnswer, history }) {
+// Cuerpo para la API generateContent de Gemini. Con lowThinking se pide
+// "pensar poco": responde mucho más rápido (explicar cifras no requiere más).
+// Si el modelo no acepta ese ajuste, la Edge Function reintenta sin él.
+export function buildGeminiRequest({ question, snapshotText, appAnswer, history }, { lowThinking = false } = {}) {
   const contents = history.map((item) => ({ role: item.role === "user" ? "user" : "model", parts: [{ text: item.text }] }));
   const context = [
     `RESUMEN DE MIS FINANZAS (calculado por la app, JSON):\n${snapshotText}`,
@@ -48,7 +50,7 @@ export function buildGeminiRequest({ question, snapshotText, appAnswer, history 
   return {
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
     contents,
-    generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+    generationConfig: { temperature: 0.4, maxOutputTokens: 2048, ...(lowThinking ? { thinkingConfig: { thinkingLevel: "low" } } : {}) },
   };
 }
 
