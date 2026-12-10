@@ -82,7 +82,7 @@ export default function Copiloto() {
             className={`inline-flex items-center gap-2 rounded-full border pl-3 pr-1.5 min-h-[40px] text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${aiEnabled ? "border-teal/40 bg-teal/10 text-teal" : "border-line text-ink-soft hover:text-ink"}`}>
             <Sparkles size={15} aria-hidden="true" /><span>IA</span>
             <span aria-hidden="true" className={`relative h-6 w-10 rounded-full transition-colors ${aiEnabled ? "bg-teal" : "bg-line"}`}>
-              <span className={`absolute top-1 h-4 w-4 rounded-full bg-paper shadow transition-transform ${aiEnabled ? "translate-x-5" : "translate-x-1"}`} />
+              <span className={`absolute left-0 top-1 h-4 w-4 rounded-full bg-paper shadow transition-transform ${aiEnabled ? "translate-x-5" : "translate-x-1"}`} />
             </span>
           </button> : null}
           <SectionGuide section="copilot" compact />
