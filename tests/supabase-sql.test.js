@@ -95,14 +95,14 @@ test("las transferencias exigen un delta coherente con el monto", async () => {
   }), "22023");
 });
 
-test("una revisión vieja se rechaza con 40001 y no aplica cambios", async () => {
+test("una revisión vieja se rechaza con PT409 (sin reintentos de PostgREST) y no aplica cambios", async () => {
   const db = await freshDb();
   await seed(db);
   await rejects(rpc(db, A, "apply_finance_changes", {
     p_changes: { upsert: { transactions: [{ id: "late", type: "gasto", amount: 10, accountId: "cash", date: "2026-11-02" }] } },
     p_expected_revision: 0,
     p_operation_id: "stale",
-  }), "40001");
+  }), "PT409");
   const { state } = await rpc(db, A, "get_finance_state");
   assert.equal(state.transactions.some((transaction) => transaction.id === "late"), false);
 });

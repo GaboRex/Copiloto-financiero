@@ -10,7 +10,8 @@ function operationId() {
 
 function translate(error, fallback) {
   if (error?.code === "PGRST301" || error?.message?.toLowerCase().includes("jwt")) return new RepositoryError("session_expired", "Tu sesión venció. Inicia sesión otra vez.", error);
-  if (error?.code === "40001") return new RepositoryError("conflict", "Tus datos cambiaron en otro dispositivo. Recarga antes de volver a guardar.", error);
+  // PT409 (desde 202612110002); 40001 si la migración aún no se aplicó.
+  if (error?.code === "PT409" || error?.code === "40001") return new RepositoryError("conflict", "Tus datos cambiaron en otro dispositivo. Recarga antes de volver a guardar.", error);
   if (error?.message?.toLowerCase().includes("fetch") || error?.message?.toLowerCase().includes("network")) return new RepositoryError("offline", "No hay conexión. Conservamos los cambios visibles para que puedas reintentarlos.", error);
   return new RepositoryError("remote_error", fallback, error);
 }
