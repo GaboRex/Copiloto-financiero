@@ -6,6 +6,7 @@ import { OnboardingFlow } from "./onboarding/OnboardingFlow.jsx";
 import { AppShell } from "./layout/AppShell.jsx";
 import Inicio from "./pages/Inicio.jsx";
 import Movimientos from "./pages/Movimientos.jsx";
+import Importar from "./pages/Importar.jsx";
 import Cuentas from "./pages/Cuentas.jsx";
 import Planes from "./pages/Planes.jsx";
 import Analisis from "./pages/Analisis.jsx";
@@ -50,6 +51,7 @@ function ProtectedApplication() {
       <Route element={<AppShell />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/movimientos" element={<Movimientos />} />
+        <Route path="/importar" element={<Importar />} />
         <Route path="/cuentas" element={<Cuentas />} />
         <Route path="/planes" element={<Planes />} />
         <Route path="/analisis" element={<Analisis />} />

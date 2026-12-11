@@ -1,5 +1,6 @@
 // Reducer financiero puro: no depende de React ni del almacenamiento, por lo que
 // se puede probar en Node y reutilizar al reintentar guardados tras un conflicto.
+import { buildStatementTransactions } from "../services/import/statementReview.js";
 import { buildEmptyState, buildDemoState } from "../data/mockData.js";
 import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta } from "../services/financial/ledger.js";
 import { localDateString } from "../services/financial/format.js";
@@ -158,6 +159,20 @@ export function financeReducer(state, action) {
         };
       }
       return next;
+    }
+
+    // Guarda de una vez los movimientos confirmados de un extracto. Los ids son estables,
+    // así que reintentar (o reaplicar tras un conflicto) nunca duplica movimientos.
+    case "IMPORT_STATEMENT": {
+      const added = buildStatementTransactions(state, action.payload);
+      if (!added.length) return state;
+      const deltas = new Map();
+      added.forEach((tx) => deltas.set(tx.accountId, (deltas.get(tx.accountId) || 0) + getTransactionBalanceDelta(tx)));
+      return {
+        ...state,
+        accounts: state.accounts.map((account) => deltas.has(account.id) ? { ...account, balance: money((Number(account.balance) || 0) + deltas.get(account.id)) } : account),
+        transactions: [...added, ...state.transactions],
+      };
     }
 
     case "DELETE_TRANSFER": {

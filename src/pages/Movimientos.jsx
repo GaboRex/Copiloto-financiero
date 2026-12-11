@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarClock, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, CalendarClock, FileUp, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useFinanceDispatch, useFinanceState } from "../context/FinanceContext.jsx";
 import { TransactionItem, TransferItem } from "../components/finance/cards.jsx";
 import { TransferForm } from "../components/finance/TransferForm.jsx";
@@ -13,6 +13,7 @@ import { getTransactionBalanceDelta } from "../services/financial/ledger.js";
 export default function Movimientos() {
   const state = useFinanceState();
   const dispatch = useFinanceDispatch();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [modalOpen, setModalOpen] = useState(["gasto", "ingreso"].includes(params.get("nuevo")));
   const [transferOpen, setTransferOpen] = useState(params.get("nuevo") === "traspaso");
@@ -53,7 +54,7 @@ export default function Movimientos() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between flex-wrap gap-3"><h1 className="font-display text-2xl font-semibold">Movimientos</h1><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => setRecurringOpen(true)}><CalendarClock size={14} /> Recurrentes</Button><Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}><ArrowLeftRight size={14} /> Traspaso</Button><Button size="sm" variant="secondary" onClick={() => abrirNuevo("ingreso")}><Plus size={14} /> Ingreso</Button><Button size="sm" onClick={() => abrirNuevo("gasto")}><Plus size={14} /> Gasto</Button></div></div>
+      <div className="flex items-center justify-between flex-wrap gap-3"><h1 className="font-display text-2xl font-semibold">Movimientos</h1><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => navigate("/importar")}><FileUp size={14} /> Extracto</Button><Button size="sm" variant="secondary" onClick={() => setRecurringOpen(true)}><CalendarClock size={14} /> Recurrentes</Button><Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}><ArrowLeftRight size={14} /> Traspaso</Button><Button size="sm" variant="secondary" onClick={() => abrirNuevo("ingreso")}><Plus size={14} /> Ingreso</Button><Button size="sm" onClick={() => abrirNuevo("gasto")}><Plus size={14} /> Gasto</Button></div></div>
       <Card className="!p-4 sm:!p-5">
         <div className="flex gap-2 sm:hidden">
           <label className="relative flex-1">

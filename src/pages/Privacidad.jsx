@@ -44,7 +44,8 @@ export default function Privacidad() {
 
       <Section title="Qué datos usamos">
         <p><strong className="text-ink">Datos de tu cuenta de Google.</strong> Si inicias sesión con Google, recibimos tu nombre, tu correo electrónico y tu foto de perfil. Solo los usamos para identificarte, mostrar tu cuenta en la app y mantener tus datos separados de los de otras personas. No pedimos acceso a tus contactos, correos, archivos ni a ningún otro servicio de Google.</p>
-        <p><strong className="text-ink">Datos que tú registras.</strong> Cuentas y saldos, ingresos y gastos, movimientos recurrentes, objetivos de ahorro, fondo de emergencia, deudas y tus preferencias (por ejemplo, la moneda). Los escribes tú: la app no se conecta a bancos y nunca te pedirá contraseñas bancarias.</p>
+        <p><strong className="text-ink">Datos que tú registras.</strong> Cuentas y saldos, ingresos y gastos, movimientos recurrentes, objetivos de ahorro, fondo de emergencia, deudas y tus preferencias (por ejemplo, la moneda). Los registras tú: la app no se conecta a bancos y nunca te pedirá contraseñas bancarias.</p>
+        <p><strong className="text-ink">Extractos bancarios (opcional).</strong> Si importas el PDF de tu banco, se lee dentro de tu dispositivo: el archivo nunca se sube. Solo guardamos los movimientos que confirmes, con su fecha, monto, descripción y categoría; la descripción puede incluir el nombre del comercio o de la persona.</p>
         <p><strong className="text-ink">Modo invitado.</strong> Si usas la app sin cuenta, tus datos se guardan únicamente en el almacenamiento de tu navegador y no se envían a nuestros servidores. Si borras los datos del sitio en tu navegador, se pierden.</p>
       </Section>
 
