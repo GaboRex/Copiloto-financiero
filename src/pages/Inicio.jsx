@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, Check, ChevronDown, ChevronRight, Circle, Minus, Plus, Scale, ShoppingBag, WalletCards } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronRight, Circle, Plus, Scale, ShoppingBag } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { Button, Card, Modal, ProgressBar } from "../components/ui/primitives.jsx";
 import { PurchaseCheck } from "../components/finance/PurchaseCheck.jsx";
@@ -8,6 +8,7 @@ import { FinancialScoreGauge } from "../components/finance/FinancialScoreGauge.j
 import { InsightCard } from "../components/finance/cards.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 import { CopilotBot } from "../components/brand/CopilotBot.jsx";
+import { greeting } from "../layout/AppShell.jsx";
 import { MonthPaceCard } from "../components/finance/MonthPace.jsx";
 import { getMonthPace } from "../services/financial/pace.js";
 import { isRealUserTransaction } from "../services/financial/ledger.js";
@@ -85,26 +86,24 @@ function copilotMessage(state, hasAccounts) {
   return { mood: "happy", text: `Vas a buen ritmo: hoy puedes gastar unos ${fmtBs(pace.perDay, currency)} con tranquilidad.` };
 }
 
+// En celular el saludo y la fecha viven en el encabezado (AppShell); aquí solo
+// queda el título para lectores de pantalla y una franja breve del Copiloto.
 function CopilotGreeting({ state, hasAccounts }) {
   const today = new Date().toLocaleDateString("es-BO", { weekday: "long", day: "numeric", month: "long" });
   const message = copilotMessage(state, hasAccounts);
   const firstName = String(state.profile.name || "").trim().split(/\s+/)[0];
-  return <header className="flex items-center gap-3 sm:gap-5">
-    <div aria-hidden="true" className="relative grid h-[84px] w-[84px] sm:h-24 sm:w-24 shrink-0 place-items-center rounded-full bg-teal shadow-[0_14px_30px_-12px_rgba(31,92,86,0.55)] overflow-hidden">
-      <div className="absolute inset-x-0 -top-1/3 h-2/3 rounded-full bg-white/10 blur-xl" />
-      <CopilotBot mood={message.mood} size={70} className="relative mt-2 w-[70%] h-auto" />
+  return <header className="flex flex-col gap-3">
+    <div className="sr-only md:not-sr-only">
+      <p className="text-ink-soft text-sm first-letter:uppercase">{today}</p>
+      <h1 className="font-display text-3xl font-semibold leading-tight">{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
     </div>
-    <div className="min-w-0 flex-1">
-      <p className="text-ink-soft text-xs sm:text-sm first-letter:uppercase">{today}</p>
-      <h1 className="font-display text-xl sm:text-2xl md:text-3xl font-semibold leading-tight">{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
-      <p className="bot-bubble relative mt-2 inline-block rounded-2xl rounded-tl-md bg-paper-raised px-3 py-2 text-sm text-ink ring-1 ring-line/70">{message.text}</p>
+    <div className="bot-bubble flex items-center gap-3 rounded-2xl bg-paper-raised px-3 py-2.5 ring-1 ring-line/70">
+      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-teal">
+        <CopilotBot mood={message.mood} size={30} className="mt-1 w-[78%] h-auto" />
+      </span>
+      <p className="text-sm text-ink leading-snug">{message.text}</p>
     </div>
   </header>;
-}
-
-function greeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
 }
 
 const heroRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-brand focus-visible:ring-offset-2 focus-visible:ring-offset-brand";
@@ -124,19 +123,12 @@ function AvailableHero({ state, navigate, onPurchase }) {
       <button onClick={() => navigate("/cuentas")} aria-label="Ver y editar cuentas" className={`-mt-2 -mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[40px] text-sm text-on-brand/80 hover:text-on-brand hover:bg-on-brand/10 ${heroRing}`}>Cuentas<ChevronRight size={16} aria-hidden="true" /></button>
     </div>
     <p className={`relative font-display text-[2.6rem] leading-tight md:text-6xl font-semibold tabular-nums mt-1 ${available < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(animatedAvailable, currency)}</p>
-    <div className="relative mt-3 flex flex-wrap gap-2 text-xs">
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-on-brand/10 px-2.5 py-1 tabular-nums"><WalletCards size={13} aria-hidden="true" />{fmtBs(totalBalance, currency)} en cuentas</span>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-on-brand/10 px-2.5 py-1 tabular-nums"><CalendarClock size={13} aria-hidden="true" />{fmtBs(committed, currency)} comprometido en 30 días</span>
-    </div>
-    <div className="relative grid grid-cols-3 gap-2 mt-5">
-      <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`min-h-[48px] rounded-lg bg-on-brand text-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/90 active:scale-[0.98] ${heroRing}`}><Minus size={18} aria-hidden="true" />Gasto</button>
-      <button onClick={() => navigate("/movimientos?nuevo=ingreso")} className={`min-h-[48px] rounded-lg border border-on-brand/50 text-on-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/10 active:scale-[0.98] ${heroRing}`}><Plus size={18} aria-hidden="true" />Ingreso</button>
-      <button onClick={() => navigate("/movimientos?nuevo=traspaso")} className={`min-h-[48px] rounded-lg border border-on-brand/50 text-on-brand font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-on-brand/10 active:scale-[0.98] ${heroRing}`}><ArrowLeftRight size={17} aria-hidden="true" />Traspaso</button>
-    </div>
-    <button onClick={onPurchase} className={`relative mt-3 w-full inline-flex items-center gap-3 rounded-lg bg-on-brand/10 px-3 py-2.5 text-left transition hover:bg-on-brand/15 ${heroRing}`}>
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-on-brand/15"><ShoppingBag size={16} aria-hidden="true" /></span>
-      <span className="flex-1 min-w-0"><span className="block text-sm font-semibold">¿Puedo comprarlo?</span><span className="block text-xs text-on-brand/75">Evalúa una compra antes de hacerla</span></span>
-      <ChevronRight size={18} aria-hidden="true" className="text-on-brand/75" />
+    <p className="relative mt-1 text-sm text-on-brand/80 tabular-nums"><span className="whitespace-nowrap">de {fmtBs(totalBalance, currency)} en cuentas</span> · <span className="whitespace-nowrap">{fmtBs(committed, currency)} comprometido en 30 días</span></p>
+    <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`relative mt-5 w-full min-h-[52px] rounded-xl bg-honey text-on-honey text-base font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-honey/90 active:scale-[0.98] ${heroRing}`}><Plus size={19} aria-hidden="true" />Registrar movimiento</button>
+    <button onClick={onPurchase} className={`relative mt-2 -mx-2 w-[calc(100%+1rem)] inline-flex items-center gap-2.5 rounded-lg px-2 min-h-[44px] text-left text-sm transition hover:bg-on-brand/10 ${heroRing}`}>
+      <ShoppingBag size={17} aria-hidden="true" className="shrink-0 text-honey" />
+      <span className="flex-1 min-w-0"><span className="font-medium">¿Puedo comprarlo?</span><span className="hidden sm:inline text-on-brand/70"> Evalúa una compra antes</span></span>
+      <ChevronRight size={18} aria-hidden="true" className="text-on-brand/70" />
     </button>
   </section>;
 }

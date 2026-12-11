@@ -77,7 +77,7 @@ export function Avatar({ name, avatarUrl, size = 32, guest = false }) {
 
 // Móvil: avatar en el encabezado que abre un menú.
 export function UserMenu() {
-  const { auth, name, email, avatarUrl } = useIdentity();
+  const { auth, name, email } = useIdentity();
   const { exit, busy, dialog, label } = useSessionExit();
   const cloud = useSaveToCloud();
   const [open, setOpen] = useState(false);
@@ -101,7 +101,7 @@ export function UserMenu() {
   const item = "flex items-center gap-3 rounded px-3 min-h-[44px] text-sm w-full focus-visible:outline-none";
   return <div ref={rootRef} className="relative">
     <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} aria-label={auth.guest ? "Menú del modo invitado" : `Cuenta de ${name}`} onClick={() => setOpen((value) => !value)} className="h-10 w-10 grid place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-      <Avatar name={name} avatarUrl={avatarUrl} size={30} guest={auth.guest} />
+      <span className={`rounded-full ${auth.guest ? "" : "ring-2 ring-honey ring-offset-2 ring-offset-paper"}`}><Avatar name={name} avatarUrl="" size={30} guest={auth.guest} /></span>
     </button>
     {open ? <div id={menuId} role="menu" className="absolute right-0 top-12 w-64 rounded-lg border border-line bg-paper shadow-card p-1.5 z-50 origin-top-right animate-pop-in">
       <div className="px-3 py-2.5 border-b border-line mb-1">

@@ -22,6 +22,9 @@ export default {
         // ochre es decorativo; para texto usar ochre-ink (AA en ambos temas).
         ochre: { DEFAULT: "rgb(var(--ochre) / <alpha-value>)", ink: "rgb(var(--ochre-ink) / <alpha-value>)" },
         brick: "rgb(var(--brick) / <alpha-value>)",
+        // Acción principal (p. ej. "Registrar movimiento"); texto encima: on-honey.
+        honey: "rgb(var(--honey) / <alpha-value>)",
+        "on-honey": "rgb(var(--on-honey) / <alpha-value>)",
         line: "rgb(var(--line) / <alpha-value>)",
         // Borde de controles: 3:1 sobre paper (WCAG 1.4.11).
         "line-strong": "rgb(var(--line-strong) / <alpha-value>)",

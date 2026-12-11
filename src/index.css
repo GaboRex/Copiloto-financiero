@@ -16,6 +16,9 @@
   --ochre: 193 137 46;
   --ochre-ink: 138 95 30;
   --brick: 166 61 44;
+  /* Ámbar miel: solo para la acción principal y destacados puntuales. */
+  --honey: 227 176 98;
+  --on-honey: 59 42 14;
   --line: 211 204 182;
   --line-strong: 140 132 108;
   --chart-muted: 211 204 182;
@@ -36,6 +39,8 @@
   --ochre: 217 162 74;
   --ochre-ink: 228 183 110;
   --brick: 236 133 112;
+  --honey: 227 176 98;
+  --on-honey: 59 42 14;
   --line: 45 59 55;
   --line-strong: 104 119 112;
   --chart-muted: 82 101 95;
