@@ -1,11 +1,15 @@
-import { buildEmptyState, CATEGORIES } from "../data/mockData.js";
+import { buildEmptyState } from "../data/mockData.js";
+import { buildCategories, sanitizeCustomCategories, sanitizeRemovedCategoryIds } from "./financial/categories.js";
 
 export const CURRENT_SCHEMA_VERSION = 2;
 
-function mergeCategories(saved = []) {
-  const byId = new Map(CATEGORIES.map((category) => [category.id, category]));
-  saved.forEach((category) => byId.set(category.id, { ...byId.get(category.id), ...category }));
-  return [...byId.values()];
+// Las predeterminadas siempre salen de CATEGORIES (así un cambio de nombre, como
+// Vivienda → Alquiler, llega también a datos guardados). Estados antiguos sin
+// customCategories conservan las categorías propias que tuvieran en `categories`.
+function categorySettings(savedState) {
+  const custom = sanitizeCustomCategories(savedState.customCategories ?? (savedState.categories || []).filter((item) => item?.custom));
+  const removed = sanitizeRemovedCategoryIds(savedState.removedCategoryIds);
+  return { customCategories: custom, removedCategoryIds: removed, categories: buildCategories(custom, removed) };
 }
 
 export function migrateState(savedState) {
@@ -40,7 +44,7 @@ export function migrateState(savedState) {
     profile: { ...empty.profile, ...(savedState.profile || {}) },
     accounts,
     transactions,
-    categories: mergeCategories(savedState.categories),
+    ...categorySettings(savedState),
     recurringExpenses,
     debts,
     recurringIncomes: (savedState.recurringIncomes || []).map((item) => ({ frequency: "mensual", active: true, ...item })),

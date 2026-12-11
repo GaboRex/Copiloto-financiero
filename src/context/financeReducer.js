@@ -5,6 +5,7 @@ import { buildEmptyState, buildDemoState } from "../data/mockData.js";
 import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta } from "../services/financial/ledger.js";
 import { localDateString } from "../services/financial/format.js";
 import { sanitizeBudget, sanitizeBudgetLink } from "../services/financial/budgets.js";
+import { buildCategories, categoryUsage, CATEGORY_NAME_MAX, isDefaultCategory, nextCustomColor, normalizeCategoryName } from "../services/financial/categories.js";
 
 function uid(prefix) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -36,6 +37,8 @@ export function financeReducer(state, action) {
         financialSettings: state.financialSettings,
         sectionGuidesSeen: state.sectionGuidesSeen,
         categories: state.categories,
+        customCategories: state.customCategories,
+        removedCategoryIds: state.removedCategoryIds,
         paymentMethods: state.paymentMethods,
         processedRequestIds: state.processedRequestIds,
         currencyHistory: state.currencyHistory,
@@ -97,6 +100,38 @@ export function financeReducer(state, action) {
           projection: { ...state.financialSettings?.projection, ...action.payload },
         },
       };
+
+    // Categorías propias del usuario. El nombre no puede repetirse dentro del mismo tipo.
+    case "ADD_CATEGORY": {
+      const name = String(action.payload?.name || "").trim().replace(/\s+/g, " ").slice(0, CATEGORY_NAME_MAX);
+      const type = action.payload?.type === "ingreso" ? "ingreso" : "gasto";
+      if (!name) return state;
+      const duplicated = state.categories.some((category) => category.type === type && normalizeCategoryName(category.name) === normalizeCategoryName(name));
+      if (duplicated) return state;
+      const custom = state.customCategories || [];
+      const category = { id: action.payload?.id || uid("cat"), name, type, essential: false, color: nextCustomColor(custom), custom: true };
+      const customCategories = [...custom, category];
+      return { ...state, customCategories, categories: buildCategories(customCategories, state.removedCategoryIds || []) };
+    }
+
+    // No se elimina una categoría que todavía usan movimientos o recurrentes.
+    case "DELETE_CATEGORY": {
+      const id = action.payload;
+      const category = state.categories.find((item) => item.id === id);
+      if (!category || category.system || categoryUsage(state, id).total > 0) return state;
+      const customCategories = (state.customCategories || []).filter((item) => item.id !== id);
+      const removedCategoryIds = isDefaultCategory(id) ? [...new Set([...(state.removedCategoryIds || []), id])] : (state.removedCategoryIds || []);
+      return {
+        ...state,
+        customCategories,
+        removedCategoryIds,
+        categories: buildCategories(customCategories, removedCategoryIds),
+        financialSettings: {
+          ...state.financialSettings,
+          essentialCategoryIds: (state.financialSettings?.essentialCategoryIds || []).filter((item) => item !== id),
+        },
+      };
+    }
 
     case "MARK_SECTION_GUIDE_SEEN":
       return {

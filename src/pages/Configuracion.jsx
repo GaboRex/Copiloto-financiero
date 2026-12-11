@@ -12,6 +12,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { createFinanceRepository } from "../repositories/factory.js";
 import { useSaveToCloud, useSessionExit } from "../components/UserMenu.jsx";
 import { AppearanceCard } from "../components/ThemeToggle.jsx";
+import { CategoriesManager } from "../components/finance/CategoriesManager.jsx";
 import { AppAndNotificationsCard } from "../components/pwa/NotificationsPanel.jsx";
 
 const EMPLOYMENT_LABELS = {
@@ -70,6 +71,8 @@ export default function Configuracion() {
         <p className="text-sm text-ink-soft mb-3">Edita cuentas, tarjetas y registra ajustes de saldo con historial.</p>
         <Link to="/cuentas" className="text-ochre-ink text-sm underline">Administrar cuentas</Link>
       </Card>
+
+      <CategoriesManager />
 
       <Card title="Ayuda">
         <p className="text-sm text-ink-soft mb-3">Vuelve a ver la guía general de las secciones principales de la app.</p>

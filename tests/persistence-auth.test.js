@@ -45,13 +45,14 @@ test("el repositorio remoto usa RPC autenticadas y conserva revisión", async ()
     if (name === "apply_finance_changes") return { data: { revision: 5, balances: {} }, error: null };
     if (name === "has_finance_data") return { data: false, error: null };
     if (name === "get_local_import_status") return { data: { status: "completed" }, error: null };
+    if (name === "get_category_settings") return { data: { customCategories: [], removedCategoryIds: [] }, error: null };
     return { data: { revision: 6, state }, error: null };
   } };
   const repository = createSupabaseFinanceRepository(client, "user-a");
   await repository.load();
   const nextState = { ...state, profile: { ...state.profile, name: "Ana" } };
   await repository.apply({ action: { type: "UPDATE_PROFILE", meta: { operationId: "op-1" } }, previousState: state, nextState });
-  assert.deepEqual(calls[1], { name: "apply_finance_changes", args: { p_changes: { upsert: {}, remove: {}, profile: nextState.profile }, p_expected_revision: 4, p_operation_id: "op-1" } });
+  assert.deepEqual(calls.find((call) => call.name === "apply_finance_changes"), { name: "apply_finance_changes", args: { p_changes: { upsert: {}, remove: {}, profile: nextState.profile }, p_expected_revision: 4, p_operation_id: "op-1" } });
   // Sin cambios reales no se llama al servidor.
   await repository.apply({ action: { type: "NOOP" }, previousState: nextState, nextState });
   assert.equal(calls.filter((call) => call.name === "apply_finance_changes").length, 1);

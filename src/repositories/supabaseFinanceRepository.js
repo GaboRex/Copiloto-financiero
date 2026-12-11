@@ -15,20 +15,41 @@ function translate(error, fallback) {
   return new RepositoryError("remote_error", fallback, error);
 }
 
+// Las categorías se guardan aparte (RPC de 202612110001_custom_categories.sql).
+function categoryPayload(state) {
+  return { p_custom: state?.customCategories || [], p_removed: state?.removedCategoryIds || [] };
+}
+
+function categoriesChanged(previous, next) {
+  return JSON.stringify(categoryPayload(previous)) !== JSON.stringify(categoryPayload(next));
+}
+
+function translateCategoryError(error) {
+  if (error?.code === "23503") return new RepositoryError("remote_error", "No se puede eliminar una categoría que tiene movimientos.", error);
+  if (error?.code === "PGRST202" || error?.code === "42883") return new RepositoryError("remote_error", "Falta aplicar la migración de categorías en Supabase.", error);
+  return translate(error, "No pudimos guardar las categorías.");
+}
+
 export function createSupabaseFinanceRepository(client, userId) {
   if (!client || !userId) throw new TypeError("El repositorio remoto necesita cliente y usuario.");
   let revision = 0;
   return {
     mode: "supabase",
     async load() {
-      const { data, error } = await client.rpc("get_finance_state");
+      const [{ data, error }, categories] = await Promise.all([client.rpc("get_finance_state"), client.rpc("get_category_settings")]);
       if (error) throw translate(error, "No pudimos cargar tu información.");
       revision = Number(data?.revision) || 0;
-      return migrateState(data?.state || buildEmptyState());
+      // Si la migración de categorías aún no se aplicó, se usan las predeterminadas.
+      const categoryState = categories?.error ? {} : (categories?.data || {});
+      return migrateState({ ...(data?.state || buildEmptyState()), ...categoryState });
     },
     // Envía solo las diferencias. El servidor devuelve la nueva revisión y los
     // saldos oficiales calculados desde el libro, que reemplazan a los locales.
     async apply({ action, previousState, nextState }) {
+      if (categoriesChanged(previousState, nextState)) {
+        const { error } = await client.rpc("save_category_settings", categoryPayload(nextState));
+        if (error) throw translateCategoryError(error);
+      }
       const changes = buildFinanceChanges(previousState, nextState);
       if (isEmptyChange(changes)) return nextState;
       const { data, error } = await client.rpc("apply_finance_changes", {
@@ -57,7 +78,12 @@ export function createSupabaseFinanceRepository(client, userId) {
       });
       if (error) throw translate(error, "No pudimos importar todos tus datos. Puedes reintentarlo sin duplicarlos.");
       revision = Number(data?.revision) || revision;
-      const state = migrateState(data?.state);
+      const local = migrateState(localState);
+      if (local.customCategories.length || local.removedCategoryIds.length) {
+        const saved = await client.rpc("save_category_settings", categoryPayload(local));
+        if (saved.error) throw translateCategoryError(saved.error);
+      }
+      const state = migrateState({ ...data?.state, customCategories: local.customCategories, removedCategoryIds: local.removedCategoryIds });
       return { ...data, state, verification: compareFinanceStates(localState, state) };
     },
     async exportData() {

@@ -14,7 +14,7 @@ import { addDays } from "../services/financial/format.js";
 
 export const CATEGORIES = [
   { id: "saldo_inicial", name: "Saldo inicial", type: "ingreso", essential: false, color: "#7A6A53", system: true },
-  { id: "vivienda", name: "Vivienda", type: "gasto", essential: true, color: "#1F5C56" },
+  { id: "vivienda", name: "Alquiler", type: "gasto", essential: true, color: "#1F5C56" },
   { id: "alimentacion", name: "Alimentación", type: "gasto", essential: true, color: "#C1892E" },
   { id: "transporte", name: "Transporte", type: "gasto", essential: true, color: "#5C8A72" },
   { id: "servicios", name: "Servicios", type: "gasto", essential: true, color: "#7A6A53" },
@@ -43,6 +43,10 @@ export const ACCOUNT_TYPES = [
   { id: "tarjeta_credito", name: "Tarjeta de crédito" },
   { id: "billetera_digital", name: "Billetera digital" },
 ];
+
+// Fase inicial: solo se crean cuentas de ahorro. Los demás tipos se habilitarán
+// cuando su lógica esté definida; las cuentas existentes de otros tipos se conservan.
+export const ENABLED_ACCOUNT_TYPES = ["ahorro"];
 
 export const ACCOUNTS = [
   { id: "acc-banco", name: "Banco", type: "banco", balance: 3000, currency: "BOB" },
@@ -140,6 +144,8 @@ export function buildEmptyState() {
     accounts: [],
     transactions: [],
     categories: CATEGORIES,
+    customCategories: [],
+    removedCategoryIds: [],
     paymentMethods: PAYMENT_METHODS,
     goals: [],
     debts: [],
@@ -196,6 +202,8 @@ export function buildDemoState() {
     accounts: ACCOUNTS,
     transactions: TRANSACTIONS,
     categories: CATEGORIES,
+    customCategories: [],
+    removedCategoryIds: [],
     paymentMethods: PAYMENT_METHODS,
     goals: GOALS,
     debts: DEBTS,
@@ -238,9 +246,9 @@ function generateTransactions() {
   push({ description: "Salario", amount: 4000, date: day(-35), category: "salario", accountId: "acc-banco", paymentMethod: "transferencia", type: "ingreso", origin: "user", recurringId: "rec-salario" });
 
   // Gastos fijos ya registrados este mes
-  push({ description: "Alquiler", amount: 1200, date: day(-8), category: "vivienda", accountId: "acc-banco", paymentMethod: "transferencia", type: "gasto" });
+  push({ description: "Pago del departamento", amount: 1200, date: day(-8), category: "vivienda", accountId: "acc-banco", paymentMethod: "transferencia", type: "gasto" });
   push({ description: "Servicios (luz, agua, internet)", amount: 300, date: day(-3), category: "servicios", accountId: "acc-banco", paymentMethod: "qr", type: "gasto" });
-  push({ description: "Alquiler", amount: 1200, date: day(-38), category: "vivienda", accountId: "acc-banco", paymentMethod: "transferencia", type: "gasto" });
+  push({ description: "Pago del departamento", amount: 1200, date: day(-38), category: "vivienda", accountId: "acc-banco", paymentMethod: "transferencia", type: "gasto" });
   push({ description: "Servicios (luz, agua, internet)", amount: 300, date: day(-33), category: "servicios", accountId: "acc-banco", paymentMethod: "qr", type: "gasto" });
 
   // Alimentación — mes actual = Bs 400, mes anterior = Bs 320 (+25%)

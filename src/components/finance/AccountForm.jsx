@@ -1,15 +1,15 @@
 import React, { useRef, useState } from "react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
-import { ACCOUNT_TYPES } from "../../data/mockData.js";
+import { ACCOUNT_TYPES, ENABLED_ACCOUNT_TYPES } from "../../data/mockData.js";
 import { Button, Field, Input, Select } from "../ui/primitives.jsx";
 
-const EMPTY_ACCOUNT = { name: "", type: "efectivo", balance: "", creditLimit: "", statementDay: "", paymentDay: "", minimumPayment: "", rate: "" };
+const EMPTY_ACCOUNT = { name: "", type: "ahorro", balance: "", creditLimit: "", statementDay: "", paymentDay: "", minimumPayment: "", rate: "" };
 
 function initialForm(account) {
   if (!account) return EMPTY_ACCOUNT;
   return {
     name: account.name || "",
-    type: account.type || "efectivo",
+    type: account.type || "ahorro",
     balance: String(Math.abs(Number(account.balance) || 0)),
     creditLimit: account.creditLimit ?? "",
     statementDay: account.statementDay ?? "",
@@ -26,6 +26,8 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
   const requestId = useRef(globalThis.crypto?.randomUUID?.() || `account-${Date.now()}-${Math.random()}`);
   const isEditing = Boolean(account);
   const isCard = form.type === "tarjeta_credito";
+  // Al editar se conserva el tipo actual aunque ya no esté habilitado para cuentas nuevas.
+  const typeOptions = ACCOUNT_TYPES.filter((type) => ENABLED_ACCOUNT_TYPES.includes(type.id) || type.id === account?.type);
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -55,11 +57,11 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <Field label="Nombre"><Input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Ej. Efectivo principal" required /></Field>
+      <Field label="Nombre"><Input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Ej. Cuenta de ahorro Banco Bisa" required /></Field>
       <Field label="Tipo">
         <Select value={form.type} onChange={(event) => setForm((current) => ({ ...current, type: event.target.value }))}>
           {account?.type === "banco" ? <option value="banco">Banco (cuenta heredada)</option> : null}
-          {ACCOUNT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+          {typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
         </Select>
       </Field>
       <Field label={`${isCard ? "Saldo utilizado" : "Saldo actual"} (${state.profile.currency === "USD" ? "USD" : "Bs"})`}>
