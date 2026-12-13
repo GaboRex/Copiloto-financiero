@@ -9,7 +9,9 @@ function buildInitialForm(state, type, transaction, budgetId = null, budgetItemI
     category: transaction.category || "", accountId: transaction.accountId || "", paymentMethod: transaction.paymentMethod || "", type: transaction.type,
     budgetId: transaction.budgetId || null, budgetItemId: transaction.budgetItemId || null,
   };
-  const base = { description: "", amount: "", date: localDateString(), category: state.categories.find((category) => category.type === type && !category.system)?.id || "", accountId: state.accounts[0]?.id || "", paymentMethod: "", type, budgetId, budgetItemId, recurringId: null };
+  // Un gasto de presupuesto sale, por defecto, de la cuenta elegida para ese presupuesto.
+  const budgetAccount = (state.budgets || []).find((budget) => budget.id === budgetId)?.accountId;
+  const base = { description: "", amount: "", date: localDateString(), category: state.categories.find((category) => category.type === type && !category.system)?.id || "", accountId: (state.accounts.some((account) => account.id === budgetAccount) && budgetAccount) || state.accounts[0]?.id || "", paymentMethod: "", type, budgetId, budgetItemId, recurringId: null };
   if (!prefill) return base;
   // Valores sugeridos (p. ej. desde un recordatorio): solo se usan si son válidos.
   const validAccount = state.accounts.some((account) => account.id === prefill.accountId);
@@ -47,7 +49,9 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
   const budgetValue = form.budgetId ? `${form.budgetId}::${form.budgetItemId || ""}` : "";
   function changeBudget(value) {
     const [budgetId, budgetItemId] = value ? value.split("::") : [null, null];
-    setForm((current) => ({ ...current, budgetId: budgetId || null, budgetItemId: budgetItemId || null }));
+    const budgetAccount = (state.budgets || []).find((budget) => budget.id === budgetId)?.accountId;
+    const useAccount = !editing && state.accounts.some((account) => account.id === budgetAccount);
+    setForm((current) => ({ ...current, budgetId: budgetId || null, budgetItemId: budgetItemId || null, ...(useAccount ? { accountId: budgetAccount } : {}) }));
   }
 
   function changeType(type) {

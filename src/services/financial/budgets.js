@@ -15,10 +15,33 @@ function itemStatus(planned, spent) {
   return "ok";
 }
 
+export const MAX_ITEM_LINKS = 5;
+
+// Links web válidos (http/https), sin repetir y como máximo cinco.
+export function cleanLinks(value) {
+  const list = Array.isArray(value) ? value : String(value || "").split(/\s+/);
+  const links = [];
+  for (const raw of list) {
+    const text = String(raw || "").trim();
+    if (!text || text.length > 500) continue;
+    try {
+      const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+      if (!["http:", "https:"].includes(url.protocol) || !url.hostname.includes(".")) continue;
+      if (!links.includes(url.href)) links.push(url.href);
+    } catch { /* No es un link: se ignora. */ }
+  }
+  return links.slice(0, MAX_ITEM_LINKS);
+}
+
+// Nombre corto para mostrar un link: "airbnb.com".
+export function linkLabel(href) {
+  try { return new URL(href).hostname.replace(/^www\./, ""); } catch { return href; }
+}
+
 // Normaliza un presupuesto recibido del formulario: nombre y partidas limpias.
 export function sanitizeBudget(input, createId) {
   const items = (input.items || [])
-    .map((item) => ({ id: item.id || createId("bitem"), name: String(item.name || "").trim(), planned: Math.max(0, money(item.planned)) }))
+    .map((item) => ({ id: item.id || createId("bitem"), name: String(item.name || "").trim(), planned: Math.max(0, money(item.planned)), note: String(item.note || "").trim().slice(0, 1000), links: cleanLinks(item.links) }))
     .filter((item) => item.name);
   const startDate = input.startDate || null;
   let endDate = input.endDate || null;
@@ -30,6 +53,7 @@ export function sanitizeBudget(input, createId) {
     endDate,
     status: input.status === "closed" ? "closed" : "active",
     note: String(input.note || "").trim(),
+    accountId: input.accountId || null,
     createdAt: input.createdAt || new Date().toISOString(),
     items,
   };
@@ -106,6 +130,17 @@ export function budgetCoverage(summaries, availableMoney) {
   const pending = money(summaries.filter((summary) => summary.period === "active" || summary.period === "upcoming").reduce((sum, summary) => sum + summary.pending, 0));
   const available = money(availableMoney);
   return { pending, available, enough: available >= pending, shortfall: money(Math.max(0, pending - available)) };
+}
+
+// ¿Alcanza la cuenta elegida para lo que falta? Suma todos los presupuestos vigentes que salen de ella.
+export function budgetAccountCoverage(summary, summaries, accounts = []) {
+  const account = accounts.find((item) => item.id === summary.budget.accountId);
+  if (!account) return null;
+  const live = (item) => item.period === "active" || item.period === "upcoming";
+  const sharing = summaries.filter((item) => item.budget.accountId === account.id && live(item));
+  const pending = money(sharing.reduce((sum, item) => sum + item.pending, 0));
+  const balance = money(account.balance);
+  return { account, balance, pending, own: summary.pending, shared: sharing.length > 1, live: live(summary), enough: balance >= pending, shortfall: money(Math.max(0, pending - balance)) };
 }
 
 export function summarizeBudgets(state, today = localDateString()) {

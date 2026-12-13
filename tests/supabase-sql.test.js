@@ -354,3 +354,24 @@ test("notificaciones: recordatorio nocturno solo si ese día no registraste nada
   assert.equal((await rpc(db, A, "get_notification_settings")).daily, false);
   assert.deepEqual(await keys("2026-12-08T00:00:00Z"), []);
 });
+
+test("los presupuestos guardan su cuenta y las notas y links de cada partida", async () => {
+  const db = await createSandbox();
+  const user = "22222222-2222-4222-8222-222222222222";
+  await addUser(db, user);
+  const account = { id: "acc-bnb", name: "BNB", type: "ahorro", currency: "BOB", balance: 0 };
+  const trip = { id: "b-cbba", name: "Cochabamba", status: "active", accountId: "acc-bnb", items: [
+    { id: "i-aloj", name: "Alojamiento", planned: 800, note: "Check-in 14:00", links: ["https://www.airbnb.com/rooms/1", "javascript:alert(1)"] },
+    { id: "i-bus", name: "Pasajes", planned: 200 },
+  ] };
+  await rpc(db, user, "apply_finance_changes", { p_changes: { upsert: { accounts: [account], budgets: [trip] } }, p_expected_revision: 0, p_operation_id: "b1" });
+  let { state } = await rpc(db, user, "get_finance_state");
+  assert.equal(state.budgets[0].accountId, "acc-bnb");
+  assert.deepEqual(state.budgets[0].items.map((item) => [item.id, item.note, item.links]), [["i-aloj", "Check-in 14:00", ["https://www.airbnb.com/rooms/1"]], ["i-bus", "", []]]);
+  await rpc(db, user, "apply_finance_changes", { p_changes: { upsert: { budgets: [{ ...trip, accountId: null, items: [trip.items[1]] }] } }, p_expected_revision: 1, p_operation_id: "b2" });
+  ({ state } = await rpc(db, user, "get_finance_state"));
+  assert.equal(state.budgets[0].accountId, null);
+  assert.deepEqual(state.budgets[0].items.map((item) => item.id), ["i-bus"]);
+  await assert.rejects(rpc(db, user, "get_finance_state_base"));
+  await db.close();
+});

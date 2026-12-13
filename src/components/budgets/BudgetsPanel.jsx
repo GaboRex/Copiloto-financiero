@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Lock, LockOpen, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, ExternalLink, Lock, LockOpen, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { Badge, Button, Card, IconButton, Modal, ProgressBar } from "../ui/primitives.jsx";
 import { TransactionItem } from "../finance/cards.jsx";
 import { TransactionForm } from "../finance/TransactionForm.jsx";
 import { BudgetForm } from "./BudgetForm.jsx";
-import { budgetCoverage, summarizeBudgets } from "../../services/financial/budgets.js";
+import { budgetAccountCoverage, budgetCoverage, linkLabel, summarizeBudgets } from "../../services/financial/budgets.js";
 import { calculateAvailableMoney } from "../../services/financial/calculations.js";
 import { fmtBs } from "../../services/financial/format.js";
 
@@ -40,7 +40,7 @@ export function BudgetsPanel() {
   const summaries = useMemo(() => summarizeBudgets(state), [state]);
   const selected = summaries.find((summary) => summary.budget.id === selectedId);
 
-  if (selected) return <BudgetDetail summary={selected} currency={currency} onBack={() => setSelectedId(null)} />;
+  if (selected) return <BudgetDetail summary={selected} coverage={budgetAccountCoverage(selected, summaries, state.accounts)} currency={currency} onBack={() => setSelectedId(null)} />;
 
   const coverage = budgetCoverage(summaries, calculateAvailableMoney(state).available);
 
@@ -71,7 +71,7 @@ export function BudgetsPanel() {
     </div> : null}
 
     <div className="grid sm:grid-cols-2 gap-3 stagger">
-      {summaries.map((summary) => <BudgetCard key={summary.budget.id} summary={summary} currency={currency} onOpen={() => setSelectedId(summary.budget.id)} />)}
+      {summaries.map((summary) => <BudgetCard key={summary.budget.id} summary={summary} coverage={budgetAccountCoverage(summary, summaries, state.accounts)} currency={currency} onOpen={() => setSelectedId(summary.budget.id)} />)}
     </div>
 
     <Modal open={formOpen} onClose={() => setFormOpen(false)} title="Nuevo presupuesto">
@@ -80,7 +80,7 @@ export function BudgetsPanel() {
   </div>;
 }
 
-function BudgetCard({ summary, currency, onOpen }) {
+function BudgetCard({ summary, coverage, currency, onOpen }) {
   const { budget } = summary;
   const period = PERIOD[summary.period];
   const hint = periodHint(summary);
@@ -101,12 +101,39 @@ function BudgetCard({ summary, currency, onOpen }) {
     <ProgressBar value={Math.min(summary.spent, summary.planned)} max={summary.planned || 1} color={STATUS_COLOR[summary.status]} trackClassName="mt-2" />
     <p className={`mt-2 text-xs ${summary.remaining < 0 ? "text-brick font-medium" : "text-ink-soft"}`}>
       {summary.remaining < 0 ? `Excedido por ${fmtBs(-summary.remaining, currency)}` : `Quedan ${fmtBs(summary.remaining, currency)}`}
+      {coverage ? <span className={`ml-2 inline-flex items-center gap-1 ${coverage.live && !coverage.enough ? "text-brick font-medium" : ""}`}><WalletCards size={12} aria-hidden="true" />{coverage.account.name}{coverage.live && !coverage.enough ? " no alcanza" : ""}</span> : null}
       {alerts ? <span className="ml-2 inline-flex items-center gap-1 text-ochre-ink"><AlertTriangle size={12} aria-hidden="true" />{summary.overItems.length ? `${summary.overItems.length} excedida${summary.overItems.length > 1 ? "s" : ""}` : `${summary.warningItems.length} cerca del límite`}</span> : null}
     </p>
   </button>;
 }
 
-function BudgetDetail({ summary, currency, onBack }) {
+// ¿Alcanza la cuenta de la que sale el dinero del presupuesto?
+function AccountCoverage({ coverage, currency }) {
+  if (!coverage || !coverage.live || coverage.pending <= 0) return coverage ? <p className="flex items-center gap-2 text-sm text-ink-soft"><WalletCards size={15} className="text-teal" aria-hidden="true" />Sale de {coverage.account.name}</p> : null;
+  const { account, balance, pending, own, shared, enough, shortfall } = coverage;
+  return <div role="status" className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm ${enough ? "border-teal/25 bg-teal/5" : "border-brick/30 bg-brick/5"}`}>
+    {enough ? <CheckCircle2 size={18} className="text-teal shrink-0 mt-0.5" aria-hidden="true" /> : <AlertTriangle size={18} className="text-brick shrink-0 mt-0.5" aria-hidden="true" />}
+    <p>
+      Te faltan <strong className="tabular-nums">{fmtBs(own, currency)}</strong> por gastar{shared ? <> (<span className="tabular-nums">{fmtBs(pending, currency)}</span> con tus otros presupuestos de esta cuenta)</> : null} y en <strong>{account.name}</strong> tienes <span className="tabular-nums">{fmtBs(balance, currency)}</span>.{" "}
+      {enough ? "Alcanza." : <>Te faltarían <strong className="text-brick tabular-nums">{fmtBs(shortfall, currency)}</strong>.</>}
+    </p>
+  </div>;
+}
+
+function ItemNotes({ item }) {
+  if (!item.note && !item.links?.length) return null;
+  return <div className="mt-2 flex flex-col gap-1.5">
+    {item.note ? <p className="whitespace-pre-line break-words text-xs text-ink-soft">{item.note}</p> : null}
+    {item.links?.length ? <div className="flex flex-wrap gap-1.5">
+      {item.links.map((href) => <a key={href} href={href} target="_blank" rel="noopener noreferrer nofollow"
+        className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 min-h-[32px] text-xs text-teal hover:bg-teal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+        <ExternalLink size={12} aria-hidden="true" />{linkLabel(href)}
+      </a>)}
+    </div> : null}
+  </div>;
+}
+
+function BudgetDetail({ summary, coverage, currency, onBack }) {
   const state = useFinanceState();
   const dispatch = useFinanceDispatch();
   const [editing, setEditing] = useState(false);
@@ -153,6 +180,8 @@ function BudgetDetail({ summary, currency, onBack }) {
       {!closed ? <Button className="relative mt-4 !bg-on-brand !text-brand hover:!bg-on-brand/90" onClick={() => setExpenseFor({ itemId: null })}><Plus size={16} aria-hidden="true" />Registrar gasto</Button> : null}
     </section>
 
+    <AccountCoverage coverage={coverage} currency={currency} />
+
     {/* Partidas */}
     <Card title="Partidas">
       <ul className="flex flex-col divide-y divide-line/70 stagger">
@@ -168,6 +197,7 @@ function BudgetDetail({ summary, currency, onBack }) {
           <p className={`mt-1 text-xs ${item.status === "over" ? "text-brick font-medium" : item.status === "warning" ? "text-ochre-ink" : "text-ink-soft"}`}>
             {item.status === "over" ? `Excedida por ${fmtBs(-item.remaining, currency)}` : item.status === "warning" ? `Cerca del límite · quedan ${fmtBs(item.remaining, currency)}` : `Quedan ${fmtBs(item.remaining, currency)}`}
           </p>
+          <ItemNotes item={item} />
         </li>)}
         {summary.unassigned > 0 ? <li className="py-3 last:pb-0 flex items-center justify-between text-sm">
           <span className="text-ink-soft">Sin partida</span><strong className="tabular-nums">{fmtBs(summary.unassigned, currency)}</strong>

@@ -112,3 +112,28 @@ test("datos antiguos sin presupuestos migran con lista vacía y el resumen gener
   const state = { ...migrated, budgets: [{ ...trip, id: "old", status: "closed" }, trip], accounts };
   assert.deepEqual(summarizeBudgets(state, "2026-12-11").map((summary) => summary.budget.id), ["b1", "old"]);
 });
+
+test("presupuesto con cuenta de origen: aviso si no alcanza y la cuenta se propone al gastar", async () => {
+  const { budgetAccountCoverage, cleanLinks, linkLabel } = await import("../src/services/financial/budgets.js");
+  let state = { ...buildEmptyState(), accounts: [
+    { id: "bnb", name: "BNB", type: "ahorro", balance: 900, currency: "BOB" },
+    { id: "tc", name: "Tarjeta", type: "tarjeta_credito", balance: -50, currency: "BOB" },
+  ] };
+  state = financeReducer(state, { type: "ADD_BUDGET", payload: { id: "b1", name: "Viaje", accountId: "bnb", items: [{ id: "i1", name: "Hotel", planned: 1200, note: " Check-in 14:00 ", links: "airbnb.com/rooms/1 no-es-link https://www.airbnb.com/rooms/1" }] } });
+  state = financeReducer(state, { type: "ADD_BUDGET", payload: { id: "b2", name: "Tarjeta no vale", accountId: "tc", items: [{ name: "x", planned: 1 }] } });
+  state = financeReducer(state, { type: "ADD_BUDGET", payload: { id: "b3", name: "Cumple", accountId: "bnb", items: [{ name: "Torta", planned: 100 }] } });
+  const [trip, card, party] = state.budgets;
+  assert.equal(card.accountId, null);
+  assert.equal(trip.items[0].note, "Check-in 14:00");
+  assert.deepEqual(trip.items[0].links, ["https://airbnb.com/rooms/1", "https://www.airbnb.com/rooms/1"]);
+  assert.equal(linkLabel(trip.items[0].links[1]), "airbnb.com");
+  assert.deepEqual(cleanLinks("javascript:alert(1) ftp://x.com http://a.b"), ["http://a.b/"]);
+  const summaries = summarizeBudgets(state, "2026-12-13");
+  const coverage = budgetAccountCoverage(summaries.find((item) => item.budget.id === "b1"), summaries, state.accounts);
+  assert.deepEqual([coverage.own, coverage.pending, coverage.balance, coverage.enough, coverage.shortfall, coverage.shared], [1200, 1300, 900, false, 400, true]);
+  assert.equal(budgetAccountCoverage(summaries.find((item) => item.budget.id === "b2"), summaries, state.accounts), null);
+  // Borrar la cuenta deja el presupuesto sin cuenta.
+  const withoutAccount = financeReducer(state, { type: "DELETE_ACCOUNT", payload: "bnb" });
+  assert.ok(withoutAccount.budgets.every((budget) => budget.accountId === null));
+  assert.equal(party.accountId, "bnb");
+});

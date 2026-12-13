@@ -2,7 +2,7 @@
 // se puede probar en Node y reutilizar al reintentar guardados tras un conflicto.
 import { buildStatementTransactions } from "../services/import/statementReview.js";
 import { buildEmptyState, buildDemoState } from "../data/mockData.js";
-import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta } from "../services/financial/ledger.js";
+import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta, isAssetAccount } from "../services/financial/ledger.js";
 import { localDateString } from "../services/financial/format.js";
 import { sanitizeBudget, sanitizeBudgetLink } from "../services/financial/budgets.js";
 import { buildCategories, categoryUsage, CATEGORY_NAME_MAX, isDefaultCategory, nextCustomColor, normalizeCategoryName } from "../services/financial/categories.js";
@@ -13,6 +13,12 @@ function uid(prefix) {
 
 function money(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+// La cuenta de un presupuesto debe existir y poder pagar (no una tarjeta de crédito).
+function withValidAccount(budget, accounts = []) {
+  const valid = accounts.some((account) => account.id === budget.accountId && isAssetAccount(account));
+  return valid ? budget : { ...budget, accountId: null };
 }
 
 export function financeReducer(state, action) {
@@ -309,6 +315,7 @@ export function financeReducer(state, action) {
         ...state,
         accounts: state.accounts.filter((a) => a.id !== action.payload),
         transactions: state.transactions.filter((transaction) => transaction.accountId !== action.payload),
+        budgets: (state.budgets || []).map((budget) => (budget.accountId === action.payload ? { ...budget, accountId: null } : budget)),
       };
     }
 
@@ -332,7 +339,7 @@ export function financeReducer(state, action) {
 
     // ---- Presupuestos por proyecto o evento ----
     case "ADD_BUDGET": {
-      const budget = sanitizeBudget(action.payload, uid);
+      const budget = withValidAccount(sanitizeBudget(action.payload, uid), state.accounts);
       if (!budget.name || (state.budgets || []).some((item) => item.id === budget.id)) return state;
       return { ...state, budgets: [...(state.budgets || []), budget] };
     }
@@ -340,7 +347,7 @@ export function financeReducer(state, action) {
     case "UPDATE_BUDGET": {
       const previous = (state.budgets || []).find((item) => item.id === action.payload.id);
       if (!previous) return state;
-      const budget = sanitizeBudget({ ...previous, ...action.payload, createdAt: previous.createdAt }, uid);
+      const budget = withValidAccount(sanitizeBudget({ ...previous, ...action.payload, createdAt: previous.createdAt }, uid), state.accounts);
       if (!budget.name) return state;
       // Los gastos de partidas eliminadas quedan en el presupuesto, sin partida.
       const keptItems = new Set(budget.items.map((item) => item.id));
