@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, ExternalLink, Lock, LockOpen, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, ExternalLink, Lock, LockOpen, Pencil, Plus, Share2, Trash2, WalletCards } from "lucide-react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { Badge, Button, Card, IconButton, Modal, ProgressBar } from "../ui/primitives.jsx";
 import { TransactionItem } from "../finance/cards.jsx";
 import { TransactionForm } from "../finance/TransactionForm.jsx";
 import { BudgetForm } from "./BudgetForm.jsx";
+import { BudgetShare } from "./BudgetShare.jsx";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { sharingAvailable } from "../../services/sharing/budgetShare.js";
 import { budgetAccountCoverage, budgetCoverage, linkLabel, summarizeBudgets } from "../../services/financial/budgets.js";
 import { calculateAvailableMoney } from "../../services/financial/calculations.js";
 import { fmtBs } from "../../services/financial/format.js";
@@ -137,6 +140,9 @@ function BudgetDetail({ summary, coverage, currency, onBack }) {
   const state = useFinanceState();
   const dispatch = useFinanceDispatch();
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  // Compartir necesita que el presupuesto esté guardado en la nube (no en modo invitado).
+  const canShare = sharingAvailable && Boolean(useAuth().user);
   const [expenseFor, setExpenseFor] = useState(null); // { itemId } | null
   const { budget } = summary;
   const period = PERIOD[summary.period];
@@ -160,6 +166,7 @@ function BudgetDetail({ summary, coverage, currency, onBack }) {
         <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft"><CalendarDays size={14} aria-hidden="true" />{formatRange(budget)}{hint ? <> · {hint}</> : null}</p>
       </div>
       <div className="flex -mr-2 shrink-0">
+        {canShare ? <IconButton label="Compartir presupuesto" onClick={() => setSharing(true)}><Share2 size={17} aria-hidden="true" /></IconButton> : null}
         <IconButton label="Editar presupuesto" onClick={() => setEditing(true)}><Pencil size={17} aria-hidden="true" /></IconButton>
         <IconButton label={closed ? "Reabrir presupuesto" : "Cerrar presupuesto"} onClick={() => dispatch({ type: "UPDATE_BUDGET", payload: { id: budget.id, status: closed ? "active" : "closed" } })}>
           {closed ? <LockOpen size={17} aria-hidden="true" /> : <Lock size={17} aria-hidden="true" />}
@@ -223,6 +230,9 @@ function BudgetDetail({ summary, coverage, currency, onBack }) {
             currency={currency} />)}
     </Card>
 
+    <Modal open={sharing} onClose={() => setSharing(false)} title={`Compartir ${budget.name}`}>
+      {sharing ? <BudgetShare budget={budget} /> : null}
+    </Modal>
     <Modal open={editing} onClose={() => setEditing(false)} title={`Editar ${budget.name}`}>
       <BudgetForm budget={budget} currency={currency} onSubmit={(changes) => { dispatch({ type: "UPDATE_BUDGET", payload: { id: budget.id, ...changes } }); setEditing(false); }} />
     </Modal>

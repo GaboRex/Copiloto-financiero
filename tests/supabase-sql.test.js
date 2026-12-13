@@ -375,3 +375,53 @@ test("los presupuestos guardan su cuenta y las notas y links de cada partida", a
   await assert.rejects(rpc(db, user, "get_finance_state_base"));
   await db.close();
 });
+
+test("compartir un presupuesto: link de solo lectura, sin datos privados y revocable", async () => {
+  const db = await createSandbox();
+  const owner = "33333333-3333-4333-8333-333333333333";
+  const other = "44444444-4444-4444-8444-444444444444";
+  await addUser(db, owner);
+  await addUser(db, other);
+  const asAnon = (token) => db.transaction(async (tx) => {
+    await tx.exec("set local role anon");
+    return (await tx.query("select public.get_shared_budget($1) as result", [token])).rows[0].result;
+  });
+  await rpc(db, owner, "get_finance_state");
+  await rpc(db, owner, "apply_finance_changes", { p_changes: {
+    profile: { name: "Gabriel Prueba", currency: "BOB", onboardingCompleted: true },
+    upsert: {
+      accounts: [{ id: "acc", name: "Cuenta secreta", type: "ahorro", currency: "BOB", balance: 0 }],
+      budgets: [{ id: "b-trip", name: "Cochabamba", status: "active", accountId: "acc", items: [{ id: "i-aloj", name: "Alojamiento", planned: 800, note: "Check-in 14:00", links: ["https://www.airbnb.com/rooms/1"] }] }],
+      transactions: [{ id: "t1", type: "gasto", amount: 300, accountId: "acc", date: "2026-12-10", description: "Pago privado", category: "vivienda", budgetId: "b-trip", budgetItemId: "i-aloj" }],
+    },
+  }, p_expected_revision: 0, p_operation_id: "share-setup" });
+
+  const token = await rpc(db, owner, "share_budget", { p_budget_id: "b-trip" });
+  assert.ok(token.length >= 40);
+  assert.equal(await rpc(db, owner, "share_budget", { p_budget_id: "b-trip" }), token);
+  const shared = await asAnon(token);
+  assert.equal(shared.name, "Cochabamba");
+  assert.equal(shared.owner, "Gabriel");
+  assert.equal(Number(shared.spent), 300);
+  assert.deepEqual(shared.items.map((item) => [item.name, Number(item.planned), Number(item.spent), item.note, item.links]), [["Alojamiento", 800, 300, "Check-in 14:00", ["https://www.airbnb.com/rooms/1"]]]);
+  const text = JSON.stringify(shared);
+  assert.ok(!text.includes("Cuenta secreta") && !text.includes("Pago privado") && !text.includes("acc"));
+  assert.equal(await asAnon("x".repeat(64)), null);
+
+  // Otra persona no puede compartir ni desactivar presupuestos ajenos.
+  await assert.rejects(rpc(db, other, "share_budget", { p_budget_id: "b-trip" }));
+  await rpc(db, other, "unshare_budget", { p_budget_id: "b-trip" });
+  assert.ok(await asAnon(token));
+  // anon no puede crear links ni leer la tabla.
+  await assert.rejects(db.transaction(async (tx) => { await tx.exec("set local role anon"); await tx.query("select public.share_budget('b-trip')"); }));
+  await assert.rejects(db.transaction(async (tx) => { await tx.exec("set local role anon"); await tx.query("select * from public.budget_shares"); }));
+
+  await rpc(db, owner, "unshare_budget", { p_budget_id: "b-trip" });
+  assert.equal(await asAnon(token), null);
+  const again = await rpc(db, owner, "share_budget", { p_budget_id: "b-trip" });
+  assert.notEqual(again, token);
+  // Borrar el presupuesto apaga el link.
+  await rpc(db, owner, "apply_finance_changes", { p_changes: { upsert: { transactions: [{ id: "t1", type: "gasto", amount: 300, accountId: "acc", date: "2026-12-10", description: "Pago privado", category: "vivienda" }] }, remove: { budgets: ["b-trip"] } }, p_expected_revision: 1, p_operation_id: "share-delete" });
+  assert.equal(await asAnon(again), null);
+  await db.close();
+});
