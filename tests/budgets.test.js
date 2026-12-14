@@ -137,3 +137,16 @@ test("presupuesto con cuenta de origen: aviso si no alcanza y la cuenta se propo
   assert.ok(withoutAccount.budgets.every((budget) => budget.accountId === null));
   assert.equal(party.accountId, "bnb");
 });
+
+test("deshacer un borrado devuelve el movimiento con su id, su presupuesto y el saldo", () => {
+  let state = financeReducer(buildEmptyState(), { type: "CREATE_ACCOUNT", payload: { id: "cash", name: "Efectivo", type: "efectivo", balance: 500 } });
+  state = financeReducer(state, { type: "ADD_BUDGET", payload: { id: "b1", name: "Viaje", items: [{ id: "hotel", name: "Hotel", planned: 300 }] } });
+  state = financeReducer(state, { type: "ADD_TRANSACTION", payload: { id: "tx-1", type: "gasto", amount: 120, accountId: "cash", date: "2026-12-11", description: "Hostal", category: "vivienda", budgetId: "b1", budgetItemId: "hotel" } });
+  const before = state;
+  const removed = before.transactions.find((item) => item.id === "tx-1");
+  state = financeReducer(state, { type: "DELETE_TRANSACTION", payload: "tx-1" });
+  assert.equal(state.accounts[0].balance, 500);
+  state = financeReducer(state, { type: "ADD_TRANSACTION", payload: { ...removed } });
+  assert.equal(state.accounts[0].balance, before.accounts[0].balance);
+  assert.deepEqual(state.transactions.find((item) => item.id === "tx-1"), removed);
+});

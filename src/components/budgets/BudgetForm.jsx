@@ -17,7 +17,7 @@ const TEMPLATES = [
 let draftCounter = 0;
 const draftId = () => `draft-${Date.now()}-${++draftCounter}`;
 const emptyItem = () => ({ id: draftId(), name: "", planned: "", note: "", links: "", isNew: true });
-const textarea = "font-sans text-base sm:text-sm px-3 py-2 border border-line-strong rounded bg-paper-raised text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-teal focus:border-teal";
+const textarea = "font-sans text-base sm:text-sm px-3 py-2 border border-line-strong rounded bg-paper-raised text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-teal focus:border-teal";
 
 function initialForm(budget) {
   if (!budget) return { name: "", startDate: "", endDate: "", note: "", accountId: "", items: [emptyItem(), emptyItem()] };
@@ -47,7 +47,14 @@ export function BudgetForm({ budget = null, currency = "BOB", onSubmit }) {
   }
 
   function applyTemplate(template) {
-    setForm((current) => ({ ...current, name: current.name || template.name, items: template.items.map((name) => ({ ...emptyItem(), name })) }));
+    // Nunca borra lo ya escrito: las partidas de la plantilla se suman a las que
+    // tengan contenido (sin repetir nombres) y reemplazan solo las filas vacías.
+    setForm((current) => {
+      const kept = current.items.filter((item) => String(item.name || "").trim() || Number(item.planned) > 0 || item.note || item.links);
+      const names = new Set(kept.map((item) => String(item.name).trim().toLowerCase()));
+      const added = template.items.filter((name) => !names.has(name.toLowerCase())).map((name) => ({ ...emptyItem(), name }));
+      return { ...current, name: current.name || template.name, items: [...kept, ...added] };
+    });
   }
 
   function submit(event) {
@@ -69,7 +76,7 @@ export function BudgetForm({ budget = null, currency = "BOB", onSubmit }) {
       <p className="text-xs text-ink-soft mb-2">Empieza con una plantilla</p>
       <div className="flex flex-wrap gap-2">
         {TEMPLATES.map((template) => <button key={template.name} type="button" onClick={() => applyTemplate(template)}
-          className="rounded-full border border-line px-3.5 min-h-[36px] text-sm hover:bg-paper-raised hover:border-line-strong/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+          className="rounded-full border border-line px-3.5 min-h-[44px] sm:min-h-[36px] text-sm hover:bg-paper-raised hover:border-line-strong/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
           {template.name}
         </button>)}
       </div>
@@ -91,9 +98,9 @@ export function BudgetForm({ budget = null, currency = "BOB", onSubmit }) {
     <fieldset className="flex flex-col gap-2">
       <legend className="text-xs text-ink-soft mb-1">Partidas</legend>
       {form.items.map((item, index) => <div key={item.id} className="flex flex-col gap-1.5 animate-fade-in">
-        <div className="grid grid-cols-[1fr_7.5rem_auto] gap-2 items-center">
+        <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] gap-2 items-center">
         <Input aria-label={`Nombre de la partida ${index + 1}`} value={item.name} onChange={(event) => updateItem(item.id, { name: event.target.value })} placeholder="Ej. Hotel" />
-        <Input aria-label={`Monto planificado de la partida ${index + 1}`} type="number" min="0" step="0.01" value={item.planned} onChange={(event) => updateItem(item.id, { planned: event.target.value })} placeholder="0" />
+        <Input aria-label={`Monto planificado de la partida ${index + 1}`} type="number" min="0" step="0.01" value={item.planned} onChange={(event) => updateItem(item.id, { planned: event.target.value })} placeholder="0" className="min-w-0" />
         <IconButton tone="danger" label={`Quitar partida ${item.name || index + 1}`} disabled={form.items.length === 1} onClick={() => setForm((current) => ({ ...current, items: current.items.filter((row) => row.id !== item.id) }))}>
           <Trash2 size={16} aria-hidden="true" />
         </IconButton>

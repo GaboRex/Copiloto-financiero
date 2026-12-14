@@ -5,6 +5,7 @@
 import { localDateString, parseDate } from "./format.js";
 import { isRealUserTransaction } from "./ledger.js";
 import { summarizeBudgets } from "./budgets.js";
+import { paysRecurring } from "./recurring.js";
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const PAYDAY_WINDOW_DAYS = 3; // el recordatorio de cobro sigue visible 3 días después de la fecha
@@ -15,16 +16,11 @@ const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).
 const daysInMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 const clampDay = (day, date) => Math.min(Math.max(1, Number(day) || 1), daysInMonth(date));
 const sameMonth = (value, date) => String(value || "").slice(0, 7) === monthKey(date);
-const normalize = (text) => String(text || "").trim().toLowerCase();
 
 // ¿Ya se registró este recurrente en el mes? Por enlace (recurringId) o, si se
 // registró a mano, por descripción igual o misma categoría y monto.
 function alreadyRegistered(item, type, transactions, date) {
-  return transactions.some((transaction) => transaction.type === type && sameMonth(transaction.date, date) && (
-    transaction.recurringId === item.id
-    || normalize(transaction.description) === normalize(item.name)
-    || (transaction.category === item.category && Math.abs(Number(transaction.amount) - Number(item.amount)) < 0.01)
-  ));
+  return transactions.some((transaction) => transaction.type === type && sameMonth(transaction.date, date) && paysRecurring(transaction, item));
 }
 
 export function getReminders(state, referenceDate = new Date()) {

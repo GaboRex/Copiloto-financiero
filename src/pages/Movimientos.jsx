@@ -9,6 +9,7 @@ import { SectionGuide } from "../components/SectionGuide.jsx";
 import { Button, Card, Field, IconButton, Input, Modal, Select } from "../components/ui/primitives.jsx";
 import { fmtBs, localDateString } from "../services/financial/format.js";
 import { getTransactionBalanceDelta } from "../services/financial/ledger.js";
+import { showToast } from "../components/DataStatus.jsx";
 
 export default function Movimientos() {
   const state = useFinanceState();
@@ -37,9 +38,14 @@ export default function Movimientos() {
   }
 
   const grouped = orden === "reciente" || orden === "antiguo";
+  // Borrar no pide confirmación: el aviso permite deshacerlo (vuelve igual, con su id).
   function eliminar(transaction) {
-    if (!window.confirm(`¿Eliminar “${transaction.description}”? El saldo de la cuenta se actualizará.`)) return false;
     dispatch({ type: "DELETE_TRANSACTION", payload: transaction.id });
+    showToast({
+      text: `“${transaction.description}” eliminado`,
+      actionLabel: "Deshacer",
+      onAction: () => dispatch({ type: "ADD_TRANSACTION", payload: { ...transaction } }),
+    });
     return true;
   }
   function abrirNuevo(tipo) { setMovementType(tipo); setModalOpen(true); }

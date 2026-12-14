@@ -48,7 +48,7 @@ export function MonthPaceCard() {
 
     {/* Barra: lo gastado frente al plan del mes; la marca indica lo previsto para hoy. */}
     <div className="relative mt-4 pt-5">
-      <span className="absolute top-0 -translate-x-1/2 text-[10px] font-medium uppercase tracking-wide text-ink-soft" style={{ left: `${Math.min(96, Math.max(4, pace.expectedProgress * 100))}%` }}>hoy</span>
+      <span className="absolute top-0 -translate-x-1/2 text-xs font-medium uppercase tracking-wide text-ink-soft" style={{ left: `${Math.min(96, Math.max(4, pace.expectedProgress * 100))}%` }}>hoy</span>
       <div className="relative h-3 rounded-full bg-paper-raised overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={pace.plan} aria-valuenow={pace.spent}
         aria-label={`Gastado ${fmtBs(pace.spent, currency)} de ${fmtBs(pace.plan, currency)}`}>
         <div className={`h-full rounded-full ${look.bar} motion-safe:transition-[width] motion-safe:duration-700`} style={{ width: `${pace.progress * 100}%` }} />
@@ -67,7 +67,7 @@ export function MonthPaceCard() {
 
     <div className="mt-3 flex items-center justify-between gap-2">
       <p className="text-xs text-ink-soft">{sourceText}{pace.capped ? ` (ajustado a lo que tienes: ${fmtBs(pace.plan, currency)})` : ""}. No cuenta pagos fijos ni presupuestos de viaje.</p>
-      <button type="button" onClick={() => setEditing(true)} className="-mr-1 shrink-0 inline-flex items-center gap-1 rounded px-2 min-h-[36px] text-xs font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+      <button type="button" onClick={() => setEditing(true)} className="-mr-1 shrink-0 inline-flex items-center gap-1 rounded px-2 min-h-[44px] text-xs font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
         <SlidersHorizontal size={13} aria-hidden="true" />Ajustar
       </button>
     </div>

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { Outlet, NavLink, useLocation } from "react-router-dom";
 import { WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
@@ -8,7 +8,7 @@ import { Sidebar } from "./Sidebar.jsx";
 import { BottomNav } from "./BottomNav.jsx";
 
 const headerLink = ({ isActive }) =>
-  `h-10 w-10 grid place-items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${isActive ? "text-teal bg-paper-raised" : "text-ink-soft hover:text-ink"}`;
+  `h-11 w-11 grid place-items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${isActive ? "text-teal bg-paper-raised" : "text-ink-soft hover:text-ink"}`;
 
 export function greeting(date = new Date()) {
   const hour = date.getHours();
@@ -33,6 +33,7 @@ export function AppShell() {
   const isHome = location.pathname === "/";
   return (
     <div className="min-h-screen flex">
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">Ir al contenido</a>
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <header className={`md:hidden sticky top-0 z-30 flex items-center justify-between gap-3 pl-4 pr-2 py-1.5 bg-paper/95 backdrop-blur pt-[max(0.375rem,env(safe-area-inset-top))] ${isHome ? "" : "border-b border-line"}`}>
@@ -44,11 +45,14 @@ export function AppShell() {
             <UserMenu />
           </nav>
         </header>
-        <main className="flex-1 px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-5xl w-full mx-auto">
+        <main id="contenido" tabIndex={-1} className="flex-1 focus:outline-none px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-5xl w-full mx-auto">
           <GuestBanner />
           {/* La clave por ruta reinicia la animación de entrada en cada cambio de página. */}
           <div key={location.pathname} className="animate-fade-in-up">
-            <Outlet />
+            {/* Mientras llega una página diferida, el marco (barra y encabezado) sigue visible. */}
+            <Suspense fallback={<p role="status" className="py-10 text-center text-sm text-ink-soft">Cargando…</p>}>
+              <Outlet />
+            </Suspense>
           </div>
           {/* El chat del Copiloto ocupa toda la pantalla: sin pie de página. */}
           {location.pathname !== "/copiloto" ? <SiteFooter /> : null}

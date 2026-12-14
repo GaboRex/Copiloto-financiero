@@ -5,6 +5,7 @@
 import { endOfMonth, startOfMonth } from "./format.js";
 import { isAssetAccount, isOperatingTransaction } from "./ledger.js";
 import { getTotalBalance, getUpcomingCommitments, projectCashFlow } from "./calculations.js";
+import { matchesActiveRecurringExpense } from "./recurring.js";
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const MONTHLY_FACTOR = { mensual: 1, quincenal: 2, semanal: 52 / 12 };
@@ -20,9 +21,11 @@ function sameMonthDay(value, monthStart, today) {
 }
 
 // Gasto del día a día: gastos reales del mes que no son pagos fijos
-// (recurrentes) ni parte de un presupuesto de viaje/evento.
-export function isDayToDayExpense(transaction) {
-  return transaction.type === "gasto" && isOperatingTransaction(transaction) && !transaction.recurringId && !transaction.budgetId;
+// (recurrentes, aunque se hayan registrado a mano) ni parte de un presupuesto
+// de viaje/evento.
+export function isDayToDayExpense(transaction, recurringExpenses = []) {
+  return transaction.type === "gasto" && isOperatingTransaction(transaction) && !transaction.recurringId && !transaction.budgetId
+    && !matchesActiveRecurringExpense(transaction, recurringExpenses);
 }
 
 function monthlyIncome(state, monthStart, today) {
@@ -46,7 +49,7 @@ export function getMonthPace(state, referenceDate = new Date()) {
   const daysLeft = daysInMonth - day + 1; // incluye hoy
 
   const spent = round((state.transactions || [])
-    .filter((transaction) => isDayToDayExpense(transaction) && sameMonthDay(transaction.date, monthStart, today))
+    .filter((transaction) => isDayToDayExpense(transaction, state.recurringExpenses || []) && sameMonthDay(transaction.date, monthStart, today))
     .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0));
 
   // Lo que de verdad puedes gastar: lo ya gastado + saldo actual + ingresos que aún

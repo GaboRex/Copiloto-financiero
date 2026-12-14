@@ -15,7 +15,7 @@ export function AccountCard({ account, currency = account.currency, onDelete, on
       <div className={`font-display text-xl font-semibold ${isCard ? "text-brick" : "text-teal"}`}>
         {fmtBs(Math.abs(account.balance), currency)}
       </div>
-      <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : "Disponible"}</div>
+      <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : "Saldo"}</div>
       {isCard ? <div className="text-ink-soft text-xs">Pago mínimo: {account.minimumPayment ? fmtBs(account.minimumPayment, currency) : "Por completar"} · Día de pago: {account.paymentDay || "Por completar"}</div> : null}
       <div className="mt-2 pt-2 border-t border-dotted border-line flex items-center justify-between gap-2 text-xs">
         <span className="text-ink-soft">Gastado este mes: <strong className="text-ink tabular-nums">{fmtBs(monthSpending, currency)}</strong></span>

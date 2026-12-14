@@ -35,14 +35,14 @@ export function SiteFooter({ variant = "full", className = "" }) {
         <img src="/favicon.svg" alt="" width="28" height="28" className="rounded-md" />
         <div>
           <p className="font-display font-semibold text-sm leading-tight">Copiloto Financiero</p>
-          <p className="text-xs text-ink-soft">© {year} · Hecho en Bolivia · <Link to="/privacidad" className="underline underline-offset-2 hover:text-ink">Privacidad</Link></p>
+          <p className="text-xs text-ink-soft">© {year} · Hecho en Bolivia · <Link to="/privacidad" className="-my-3 inline-block rounded py-3 underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Privacidad</Link></p>
         </div>
       </div>
       <div>
         <p className="text-xs text-ink-soft mb-2">Desarrollado por</p>
         <ul className="flex flex-wrap gap-2">
           {CREDITS.map(({ name, detail, href, icon: Icon }) => <li key={href}>
-            <a href={href} target="_blank" rel="noopener noreferrer" className={`${linkBase} border border-line bg-paper pl-2.5 pr-3 min-h-[36px] text-sm text-ink hover:border-teal/40 hover:bg-teal/5`}>
+            <a href={href} target="_blank" rel="noopener noreferrer" className={`${linkBase} border border-line bg-paper pl-2.5 pr-3 min-h-[44px] sm:min-h-[36px] text-sm text-ink hover:border-teal/40 hover:bg-teal/5`}>
               <Icon size={15} aria-hidden="true" className="text-teal" />
               <span>{name}</span>
               <span className="text-xs text-ink-soft">· {detail}</span>

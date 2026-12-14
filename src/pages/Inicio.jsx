@@ -52,7 +52,7 @@ export default function Inicio() {
         <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-ink-soft motion-safe:transition-transform motion-safe:duration-300 ${showDetails ? "rotate-180" : ""}`} />
       </button>
       {showDetails ? <div id="inicio-detalles" className="tab-panel mt-5 flex flex-col gap-5 md:gap-6">
-        <BudgetsOverview onOpen={() => navigate("/planes?tab=presupuestos")} />
+        <BudgetsOverview onOpen={(id) => navigate(id ? `/planes?tab=presupuestos&presupuesto=${encodeURIComponent(id)}` : "/planes?tab=presupuestos")} />
         {showSummary ? <FinancialSummary state={state} navigate={navigate} readiness={readiness} /> : null}
       </div> : null}
     </section> : null}
@@ -80,7 +80,8 @@ function copilotMessage(state, hasAccounts) {
   const currency = state.profile.currency;
   if (available < 0) return { mood: "thinking", text: "Ojo: lo que tienes comprometido supera tu saldo. Revisemos tus pagos." };
   if (now.getHours() >= 19 && !loggedToday) return { mood: "thinking", text: "¿Anotaste lo de hoy? Te toma un minuto." };
-  if (pace.status === "riesgo" || pace.status === "excedido") return { mood: "thinking", text: "Este mes vas rápido con los gastos. Unos días tranquilos y lo equilibramos." };
+  if (pace.status === "excedido") return { mood: "thinking", text: "Ya usaste lo planeado para el día a día. Revisa en Movimientos en qué se fue y ajusta tu plan." };
+  if (pace.status === "riesgo") return { mood: "thinking", text: `Vas rápido este mes: para llegar bien, gasta unos ${fmtBs(pace.perDay, currency)} por día.` };
   if (pace.status === "adelantado") return { mood: "idle", text: "Hubo gastos fuertes estos días, pero el mes aún se equilibra. Vamos con calma." };
   if (loggedToday) return { mood: "happy", text: `¡Bien! Ya registraste lo de hoy. Vas a buen ritmo este mes.` };
   return { mood: "happy", text: `Vas a buen ritmo: hoy puedes gastar unos ${fmtBs(pace.perDay, currency)} con tranquilidad.` };
@@ -154,7 +155,7 @@ function MonthSnapshot({ state, readiness }) {
           <span className={`grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full ${tile.tone}`}><tile.icon size={15} aria-hidden="true" /></span>
           <p className="text-xs text-ink-soft mt-2">{tile.label}</p>
           <p className="font-display font-semibold tabular-nums text-sm sm:text-xl leading-tight mt-0.5 break-words">{fmtBs(tile.value, currency)}</p>
-          {change != null && Number.isFinite(change) && Math.abs(change) >= 0.005 ? <p className={`text-[11px] sm:text-xs mt-1 font-medium tabular-nums ${good ? "text-teal" : "text-brick"}`}>{change >= 0 ? "↑" : "↓"} {fmtPct(Math.abs(change))}</p> : null}
+          {change != null && Number.isFinite(change) && Math.abs(change) >= 0.005 ? <p className={`text-xs mt-1 font-medium tabular-nums ${good ? "text-teal" : "text-brick"}`}>{change >= 0 ? "↑" : "↓"} {fmtPct(Math.abs(change))}</p> : null}
         </div>;
       })}
     </div>
@@ -165,7 +166,7 @@ function FirstMovementsCard({ progress, navigate }) {
   const completed = Number(progress.hasIncome) + Number(progress.hasExpense);
   return <Card className="border-teal/40 bg-teal/[0.04]"><div className="grid lg:grid-cols-[1fr_auto] gap-5 items-center"><div>
     <p className="font-display text-xl font-semibold">Completa tus primeros movimientos</p>
-    <p className="text-sm text-ink-soft mt-1">Registrar ingresos y gastos reales permitirá calcular análisis, proyecciones e insights fiables.</p>
+    <p className="text-sm text-ink-soft mt-1">Registrar ingresos y gastos reales permitirá calcular análisis y proyecciones fiables.</p>
     <div className="mt-4 max-w-md"><ProgressBar value={(completed / 2) * 100} /></div>
     <div className="mt-3 grid sm:grid-cols-2 gap-2 text-sm"><ProgressItem done={progress.hasIncome}>Registrar primer ingreso real</ProgressItem><ProgressItem done={progress.hasExpense}>Registrar primer gasto real</ProgressItem></div>
   </div><div className="flex flex-wrap lg:flex-col gap-2">
@@ -191,7 +192,7 @@ function FinancialSummary({ state, navigate, readiness }) {
       <Card title="Próximos pagos">{commitments.length === 0 ? <p className="text-ink-soft text-sm">No hay pagos próximos registrados.</p> : <ul className="flex flex-col">{commitments.map((item) => {
         const date = parseDate(item.date);
         return <li key={`${item.id}-${item.date}`} className="flex items-center gap-3 py-2 border-b border-dotted border-line last:border-none text-sm">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-raised text-center leading-none"><span><span className="block font-display font-semibold text-sm">{date.getDate()}</span><span className="block text-[10px] uppercase text-ink-soft mt-0.5">{date.toLocaleDateString("es-BO", { month: "short" }).replace(".", "")}</span></span></span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-raised text-center leading-none"><span><span className="block font-display font-semibold text-sm">{date.getDate()}</span><span className="block text-[11px] uppercase text-ink-soft mt-0.5">{date.toLocaleDateString("es-BO", { month: "short" }).replace(".", "")}</span></span></span>
           <span className="flex-1 min-w-0 truncate">{item.name}</span>
           <span className="tabular-nums font-medium shrink-0">− {fmtBs(item.amount, currency)}</span>
         </li>;
@@ -201,6 +202,6 @@ function FinancialSummary({ state, navigate, readiness }) {
   </div>;
 }
 
-function CardLink({ to, children }) { return <Link to={to} className="-mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[36px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{children}<ChevronRight size={15} aria-hidden="true" /></Link>; }
+function CardLink({ to, children }) { return <Link to={to} className="-mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[44px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{children}<ChevronRight size={15} aria-hidden="true" /></Link>; }
 
 function MissingState({ title, text, onClick }) { return <div className="py-4"><p className="font-medium">{title}</p><p className="text-sm text-ink-soft mt-2">{text}</p><Button className="mt-4" size="sm" onClick={onClick}>Completar datos</Button></div>; }

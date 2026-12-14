@@ -8,13 +8,13 @@ export function generateInsights(state, referenceDate = new Date()) {
   const comparison = getMonthlyComparison(state, referenceDate);
   if (comparison.available) {
     getCategoryTrends(state, referenceDate).filter((item) => item.change !== null && Math.abs(item.change) >= 0.2).forEach((item) => {
-      insights.push({ id: `trend-${item.categoryId}`, level: comparison.confidence === "baja" ? "warning" : item.change > 0 ? "warning" : "positive", title: `${item.name}: ${fmtPct(Math.abs(item.change))} ${item.change > 0 ? "más" : "menos"}`, detail: `${fmtBs(item.previous, currency)} frente a ${fmtBs(item.current, currency)} entre ${fmtRango(comparison.previous.start, comparison.previous.end)} y ${fmtRango(comparison.current.start, comparison.current.end)}. Confianza ${comparison.confidence}.` });
+      insights.push({ id: `trend-${item.categoryId}`, level: comparison.confidence === "baja" ? "warning" : item.change > 0 ? "warning" : "positive", title: `${item.name}: ${fmtPct(Math.abs(item.change))} ${item.change > 0 ? "más" : "menos"}`, detail: `${fmtBs(item.previous, currency)} frente a ${fmtBs(item.current, currency)} entre ${fmtRango(comparison.previous.start, comparison.previous.end)} y ${fmtRango(comparison.current.start, comparison.current.end)}. Precisión ${comparison.confidence}.` });
     });
     if (comparison.current.balanceNeto < comparison.previous.balanceNeto) insights.push({ id: "balance-neto-baja", level: "warning", title: "El balance neto del periodo disminuyó", detail: `Quedaron ${fmtBs(comparison.current.balanceNeto, currency)} frente a ${fmtBs(comparison.previous.balanceNeto, currency)} en periodos equivalentes. No incluye saldos iniciales ni ajustes.` });
   }
 
   const health = calculateFinancialHealth(state, referenceDate);
-  if (health.available && health.dti > 0.35) insights.push({ id: "dti-alto", level: "danger", title: "Tus pagos de deuda son elevados", detail: `${fmtBs(getTotalDebtInstallments(state), currency)} al mes, equivalentes a ${fmtPct(health.dti)} del ingreso operativo.` });
+  if (health.available && health.dti > 0.35) insights.push({ id: "dti-alto", level: "danger", title: "Tus pagos de deuda son elevados", detail: `${fmtBs(getTotalDebtInstallments(state), currency)} al mes, equivalentes a ${fmtPct(health.dti)} del ingreso.` });
 
   (state.goals || []).forEach((goal) => { const estimate = estimateGoalCompletion(goal); if (goalProgress(goal).progresoPct < 1 && estimate.months > 24) insights.push({ id: `goal-${goal.id}`, level: "warning", title: `El objetivo “${goal.name}” necesita más tiempo`, detail: `Con ${fmtBs(goal.monthlyContribution, currency)} al mes tardarías aproximadamente ${estimate.months} meses.` }); });
 
@@ -29,4 +29,4 @@ export function generateInsights(state, referenceDate = new Date()) {
   return insights.sort((a, b) => priority[a.level] - priority[b.level]);
 }
 
-export function getMainInsight(state) { return generateInsights(state)[0] || { id: "keep-recording", level: "positive", title: "Registra datos reales para recibir insights", detail: "Los saldos iniciales explican tus cuentas, pero no cuentan como ingreso operativo." }; }
+export function getMainInsight(state) { return generateInsights(state)[0] || { id: "keep-recording", level: "positive", title: "Registra datos reales para recibir observaciones", detail: "Los saldos iniciales explican tus cuentas, pero no cuentan como ingreso." }; }

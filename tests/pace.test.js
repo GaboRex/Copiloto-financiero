@@ -81,3 +81,21 @@ test("un día grande cerca del inicio del mes no marca riesgo; la tendencia sí"
   const steady = getMonthPace(stateWith(Array.from({ length: 9 }, (_, index) => gasto(`d${index}`, `2026-12-0${index + 1}`, 220))), at(9));
   assert.equal(steady.status, "riesgo");
 });
+
+test("un pago fijo anotado a mano no cuenta como gasto del día a día ni vuelve a restar", () => {
+  const state = stateWith([
+    gasto("renta", "2026-12-04", 1500, { category: "vivienda", description: "Pago del departamento" }),
+    gasto("luz", "2026-12-06", 285, { category: "servicios", description: "Factura" }),
+    gasto("almuerzo", "2026-12-06", 40, { category: "comida", description: "Almuerzo" }),
+  ]);
+  state.recurringExpenses = [
+    { id: "alquiler", name: "Alquiler", category: "vivienda", amount: 1500, dayOfMonth: 5, frequency: "mensual", active: true },
+    { id: "servicios", name: "Servicios", category: "servicios", amount: 300, dayOfMonth: 20, frequency: "mensual", active: true },
+  ];
+  const pace = getMonthPace(state, at(10));
+  assert.equal(pace.spent, 40);
+  assert.notEqual(pace.status, "excedido");
+  // La luz ya pagada (dentro del ±10 %) no se cuenta otra vez como pendiente del mes.
+  const withoutPayments = getMonthPace({ ...state, transactions: state.transactions.filter((item) => item.id === "ing" || item.id === "almuerzo") }, at(10));
+  assert.ok(pace.plan >= withoutPayments.plan - 0.01);
+});

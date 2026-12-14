@@ -143,8 +143,8 @@ export function GuestBanner() {
   if (!auth.guest) return null;
   return <div role="note" className="mb-5 flex items-center gap-3 rounded-lg border border-ochre/40 bg-ochre/10 px-3.5 py-2.5 text-sm animate-fade-in">
     <HardDrive size={18} className="text-ochre-ink shrink-0" aria-hidden="true" />
-    <p className="flex-1 min-w-0 text-[#5C4113]"><span className="font-medium">Modo invitado.</span> <span className="hidden sm:inline">Tus datos se guardan solo en este navegador.</span><span className="sm:hidden">Datos solo en este navegador.</span></p>
-    {cloud.available ? <button type="button" onClick={cloud.save} disabled={cloud.working} className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-ink text-paper px-3 min-h-[36px] text-xs font-medium hover:bg-[#34443E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60"><CloudUpload size={14} aria-hidden="true" />{cloud.working ? "Abriendo…" : "Guardar"}<span className="hidden sm:inline">&nbsp;en la nube</span></button> : null}
+    <p className="flex-1 min-w-0 text-ochre-ink"><span className="font-medium">Modo invitado.</span> <span className="hidden sm:inline">Tus datos se guardan solo en este navegador.</span><span className="sm:hidden">Datos solo en este navegador.</span></p>
+    {cloud.available ? <button type="button" onClick={cloud.save} disabled={cloud.working} className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-ink text-paper px-3 min-h-[44px] sm:min-h-[36px] text-xs font-medium hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60"><CloudUpload size={14} aria-hidden="true" />{cloud.working ? "Abriendo…" : "Guardar"}<span className="hidden sm:inline">&nbsp;en la nube</span></button> : null}
   </div>;
 }
 

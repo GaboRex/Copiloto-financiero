@@ -18,11 +18,11 @@ export function Card({ children, className = "", title, action }) {
 
 export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
 
-// Botón solo-icono con área táctil de 40px aunque el icono sea pequeño.
+// Botón solo-icono con área táctil de 44px en móvil (40px en escritorio).
 export function IconButton({ label, tone = "neutral", className = "", children, ...props }) {
   const tones = { neutral: "hover:text-teal", danger: "hover:text-brick" };
   return (
-    <button type="button" aria-label={label} title={label} className={`h-10 w-10 -my-1.5 inline-grid place-items-center rounded text-ink-soft hover:bg-paper-raised ${tones[tone]} shrink-0 ${focusRing} ${className}`} {...props}>
+    <button type="button" aria-label={label} title={label} className={`h-11 w-11 sm:h-10 sm:w-10 -my-1.5 inline-grid place-items-center rounded text-ink-soft hover:bg-paper-raised ${tones[tone]} shrink-0 ${focusRing} ${className}`} {...props}>
       {children}
     </button>
   );
@@ -30,8 +30,8 @@ export function IconButton({ label, tone = "neutral", className = "", children, 
 
 export function Button({ children, variant = "primary", size = "md", className = "", ...props }) {
   const base = `inline-flex items-center justify-center gap-2 rounded font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] disabled:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed ${focusRing}`;
-  // Alturas mínimas pensadas para dedo: 40px en sm y 44px en md/lg dentro del móvil.
-  const sizes = { sm: "text-xs px-3 py-2 min-h-[40px] sm:min-h-[34px]", md: "text-sm px-4 py-2 min-h-[44px] sm:min-h-[40px]", lg: "text-base px-5 py-2.5 min-h-[48px]" };
+  // Alturas mínimas pensadas para dedo: 44px en móvil para todos los tamaños.
+  const sizes = { sm: "text-xs px-3 py-2 min-h-[44px] sm:min-h-[34px]", md: "text-sm px-4 py-2 min-h-[44px] sm:min-h-[40px]", lg: "text-base px-5 py-2.5 min-h-[48px]" };
   const variants = {
     primary: "bg-ink text-paper hover:bg-ink/85",
     secondary: "bg-transparent text-ink border border-ink hover:bg-paper-raised",
@@ -47,13 +47,21 @@ export function Button({ children, variant = "primary", size = "md", className =
 
 export function Modal({ open, onClose, title, children, size = "md" }) {
   const dialogRef = useRef(null);
+  const bodyRef = useRef(null);
   const titleId = useId();
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
     const dialog = dialogRef.current;
     const focusableSelector = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex='-1'])";
-    dialog?.querySelector("input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])")?.focus();
+    // Foco inicial: el campo marcado con data-autofocus o el primero del contenido;
+    // el botón de cerrar solo si el contenido no tiene nada enfocable.
+    const firstField = "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])";
+    (dialog?.querySelector("[data-autofocus]") || bodyRef.current?.querySelector(firstField) || dialog?.querySelector(firstField))?.focus();
+    // La página de fondo no se desplaza mientras la hoja está abierta.
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
     function onKeyDown(event) {
       if (event.key === "Escape") onClose?.();
       if (event.key === "Tab") {
@@ -66,18 +74,18 @@ export function Modal({ open, onClose, title, children, size = "md" }) {
       }
     }
     document.addEventListener("keydown", onKeyDown);
-    return () => { document.removeEventListener("keydown", onKeyDown); previous?.focus?.(); };
+    return () => { document.removeEventListener("keydown", onKeyDown); root.style.overflow = previousOverflow; previous?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null;
   // Portal a <body>: un ancestro con transform/backdrop-filter (p. ej. el encabezado
   // fijo) atraparía al overlay `fixed` y lo recortaría.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40 p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-4 animate-fade-in"
       // Tocar fuera de la hoja la cierra (salvo que onClose no exista, p. ej. durante una importación).
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
     >
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`bg-paper w-full ${size === "lg" ? "sm:max-w-2xl" : "sm:max-w-lg"} rounded-t-2xl sm:rounded-lg border border-line shadow-card max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom)] animate-sheet-up sm:animate-pop-in`}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`bg-paper w-full ${size === "lg" ? "sm:max-w-2xl" : "sm:max-w-lg"} rounded-t-2xl sm:rounded-lg border border-line shadow-card max-h-[90dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] animate-sheet-up sm:animate-pop-in`}>
         {/* Asa visual de la hoja inferior en móvil */}
         <div aria-hidden="true" className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-line" />
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-line sticky top-0 bg-paper z-10">
@@ -86,7 +94,7 @@ export function Modal({ open, onClose, title, children, size = "md" }) {
             <X size={18} aria-hidden="true" />
           </IconButton> : null}
         </div>
-        <div className="p-5">{children}</div>
+        <div ref={bodyRef} className="p-5">{children}</div>
       </div>
     </div>
   , document.body);
@@ -103,7 +111,7 @@ export function Field({ label, children }) {
 
 // 16px en móvil evita que iOS haga zoom al enfocar; 14px desde sm.
 const inputClass =
-  "font-sans text-base sm:text-sm px-3 py-2 min-h-[44px] sm:min-h-[38px] border border-line-strong rounded bg-paper-raised text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-teal focus:border-teal";
+  "font-sans text-base sm:text-sm px-3 py-2 min-h-[44px] sm:min-h-[38px] border border-line-strong rounded bg-paper-raised text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-teal focus:border-teal";
 
 export function Input({ className = "", inputMode, ...props }) {
   // Montos: teclado numérico con separador decimal en móviles.

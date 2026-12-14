@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, ExternalLink, Lock, LockOpen, Pencil, Plus, Share2, Trash2, WalletCards } from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { showToast } from "../DataStatus.jsx";
+import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, ExternalLink, Flag, Pencil, RotateCcw, Plus, Share2, Trash2, WalletCards } from "lucide-react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { Badge, Button, Card, IconButton, Modal, ProgressBar } from "../ui/primitives.jsx";
 import { TransactionItem } from "../finance/cards.jsx";
@@ -38,12 +40,25 @@ export function BudgetsPanel() {
   const state = useFinanceState();
   const dispatch = useFinanceDispatch();
   const currency = state.profile?.currency || "BOB";
-  const [selectedId, setSelectedId] = useState(null);
+  // El presupuesto abierto vive en la URL (?presupuesto=id): el gesto "atrás"
+  // vuelve a la lista y recargar mantiene el detalle.
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const openedHere = useRef(false);
+  const selectedId = params.get("presupuesto");
   const [formOpen, setFormOpen] = useState(false);
   const summaries = useMemo(() => summarizeBudgets(state), [state]);
   const selected = summaries.find((summary) => summary.budget.id === selectedId);
+  function open(id) {
+    openedHere.current = true;
+    setParams((current) => { const next = new URLSearchParams(current); next.set("tab", "presupuestos"); next.set("presupuesto", id); return next; });
+  }
+  function back() {
+    if (openedHere.current) { openedHere.current = false; navigate(-1); return; }
+    setParams((current) => { const next = new URLSearchParams(current); next.delete("presupuesto"); return next; }, { replace: true });
+  }
 
-  if (selected) return <BudgetDetail summary={selected} coverage={budgetAccountCoverage(selected, summaries, state.accounts)} currency={currency} onBack={() => setSelectedId(null)} />;
+  if (selected) return <BudgetDetail summary={selected} coverage={budgetAccountCoverage(selected, summaries, state.accounts)} currency={currency} onBack={back} />;
 
   const coverage = budgetCoverage(summaries, calculateAvailableMoney(state).available);
 
@@ -74,7 +89,7 @@ export function BudgetsPanel() {
     </div> : null}
 
     <div className="grid sm:grid-cols-2 gap-3 stagger">
-      {summaries.map((summary) => <BudgetCard key={summary.budget.id} summary={summary} coverage={budgetAccountCoverage(summary, summaries, state.accounts)} currency={currency} onOpen={() => setSelectedId(summary.budget.id)} />)}
+      {summaries.map((summary) => <BudgetCard key={summary.budget.id} summary={summary} coverage={budgetAccountCoverage(summary, summaries, state.accounts)} currency={currency} onOpen={() => open(summary.budget.id)} />)}
     </div>
 
     <Modal open={formOpen} onClose={() => setFormOpen(false)} title="Nuevo presupuesto">
@@ -168,9 +183,6 @@ function BudgetDetail({ summary, coverage, currency, onBack }) {
       <div className="flex -mr-2 shrink-0">
         {canShare ? <IconButton label="Compartir presupuesto" onClick={() => setSharing(true)}><Share2 size={17} aria-hidden="true" /></IconButton> : null}
         <IconButton label="Editar presupuesto" onClick={() => setEditing(true)}><Pencil size={17} aria-hidden="true" /></IconButton>
-        <IconButton label={closed ? "Reabrir presupuesto" : "Cerrar presupuesto"} onClick={() => dispatch({ type: "UPDATE_BUDGET", payload: { id: budget.id, status: closed ? "active" : "closed" } })}>
-          {closed ? <LockOpen size={17} aria-hidden="true" /> : <Lock size={17} aria-hidden="true" />}
-        </IconButton>
         <IconButton tone="danger" label="Eliminar presupuesto" onClick={remove}><Trash2 size={17} aria-hidden="true" /></IconButton>
       </div>
     </div>
@@ -230,6 +242,17 @@ function BudgetDetail({ summary, coverage, currency, onBack }) {
             currency={currency} />)}
     </Card>
 
+    {/* Terminar (o reabrir) con texto claro y opción de deshacer. */}
+    <Button variant="secondary" className="self-start" onClick={() => {
+      const status = closed ? "active" : "closed";
+      dispatch({ type: "UPDATE_BUDGET", payload: { id: budget.id, status } });
+      showToast({
+        text: closed ? `«${budget.name}» está otra vez en curso` : `«${budget.name}» marcado como terminado`,
+        actionLabel: "Deshacer",
+        onAction: () => dispatch({ type: "UPDATE_BUDGET", payload: { id: budget.id, status: budget.status } }),
+      });
+    }}>{closed ? <><RotateCcw size={16} aria-hidden="true" />Reabrir presupuesto</> : <><Flag size={16} aria-hidden="true" />Marcar como terminado</>}</Button>
+
     <Modal open={sharing} onClose={() => setSharing(false)} title={`Compartir ${budget.name}`}>
       {sharing ? <BudgetShare budget={budget} /> : null}
     </Modal>
@@ -248,14 +271,16 @@ export function BudgetsOverview({ onOpen }) {
   const currency = state.profile?.currency || "BOB";
   const current = summarizeBudgets(state).filter((summary) => summary.period === "active" || summary.period === "upcoming").slice(0, 3);
   if (current.length === 0) return null;
-  return <Card title="Presupuestos" action={<button type="button" onClick={onOpen} className="inline-flex items-center gap-0.5 rounded px-2 -mr-2 min-h-[36px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Ver todos<ChevronRight size={15} aria-hidden="true" /></button>}>
+  return <Card title="Presupuestos" action={<button type="button" onClick={() => onOpen()} className="inline-flex items-center gap-0.5 rounded px-2 -mr-2 min-h-[44px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Ver todos<ChevronRight size={15} aria-hidden="true" /></button>}>
     <ul className="flex flex-col gap-4">
       {current.map((summary) => <li key={summary.budget.id}>
+        <button type="button" onClick={() => onOpen(summary.budget.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-1 text-left hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="font-medium truncate">{summary.budget.name}</span>
           <span className="tabular-nums text-ink-soft shrink-0">{fmtBs(summary.spent, currency)} / {fmtBs(summary.planned, currency)}</span>
         </div>
         <ProgressBar value={Math.min(summary.spent, summary.planned)} max={summary.planned || 1} color={STATUS_COLOR[summary.status]} trackClassName="mt-1.5" />
+        </button>
       </li>)}
     </ul>
   </Card>;

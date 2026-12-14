@@ -101,7 +101,7 @@ export function SharedBudget({ budget }) {
           {item.note ? <p className="mt-2 whitespace-pre-line break-words text-sm text-ink-soft">{item.note}</p> : null}
           {item.links?.length ? <div className="mt-2 flex flex-wrap gap-1.5">
             {item.links.filter((href) => /^https?:\/\//i.test(href)).map((href) => <a key={href} href={href} target="_blank" rel="noopener noreferrer nofollow ugc"
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-line px-3 text-sm text-teal hover:bg-teal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-line px-3 text-sm text-teal hover:bg-teal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
               <ExternalLink size={13} aria-hidden="true" />{linkLabel(href)}
             </a>)}
           </div> : null}

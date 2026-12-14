@@ -1,8 +1,9 @@
 // Reglas financieras puras y deterministas. Los movimientos con origen
 // initial_balance, balance_adjustment o internal_transfer explican el libro,
 // pero nunca se tratan como actividad operativa del mes.
-import { addDays, addMonths, clamp, daysBetweenInclusive, endOfMonth, localDateString, nextOccurrence, parseDate, startOfMonth } from "./format.js";
+import { addDays, addMonths, clamp, daysBetweenInclusive, endOfMonth, fmtBs, localDateString, nextOccurrence, parseDate, startOfMonth } from "./format.js";
 import { isAssetAccount, isOperatingTransaction, isRealUserTransaction } from "./ledger.js";
+import { paysRecurring } from "./recurring.js";
 
 function amount(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
@@ -170,7 +171,10 @@ function addMonthlyOccurrences(items, record, kind, start, end) {
       if (transaction.recurringId !== record.id || transaction.type !== "ingreso") return false;
       return frequency === "mensual" ? monthKey(transaction.date) === monthKey(occurrence) : localDateString(transaction.date) === localDateString(occurrence);
     });
-    if (!alreadyRecorded) {
+    // Un gasto fijo ya pagado este mes (aunque se anotara a mano) no vuelve a restar.
+    const alreadyPaid = kind === "gasto_recurrente" && frequency === "mensual" && (record.stateTransactions || []).some((transaction) =>
+      transaction.type === "gasto" && monthKey(transaction.date) === monthKey(occurrence) && paysRecurring(transaction, record));
+    if (!alreadyRecorded && !alreadyPaid) {
       const occurrenceAmount = amount(record.amount ?? record.installment ?? record.minimumPayment);
       items.push({ id: `${record.id}-${localDateString(occurrence)}`, sourceId: record.id, name: record.name, amount: occurrenceAmount, date: occurrence, kind, delta: kind === "ingreso" ? occurrenceAmount : -occurrenceAmount });
     }
@@ -184,7 +188,8 @@ export function getUpcomingCommitments(state, days = 30, referenceDate = new Dat
   const duration = Math.max(1, Number(days) || 30);
   const end = explicitEnd ? dateOnly(explicitEnd) : addDays(start, duration - 1);
   const items = [];
-  (state.recurringExpenses || []).forEach((item) => addMonthlyOccurrences(items, item, "gasto_recurrente", start, end));
+  const transactions = state.transactions || [];
+  (state.recurringExpenses || []).forEach((item) => addMonthlyOccurrences(items, { ...item, stateTransactions: transactions }, "gasto_recurrente", start, end));
   getManualDebts(state).filter((debt) => amount(debt.balance) > 0).forEach((debt) => addMonthlyOccurrences(items, debt, "deuda", start, end));
   (state.accounts || []).filter((account) => account.type === "tarjeta_credito" && amount(account.balance) < 0).forEach((account) => addMonthlyOccurrences(items, { ...account, id: account.id, name: `Pago mínimo — ${account.name}`, amount: account.minimumPayment }, "tarjeta", start, end));
   (state.goals || []).filter((goal) => amount(goal.monthlyContribution) > 0 && amount(goal.current) < amount(goal.target)).forEach((goal) => addMonthlyOccurrences(items, { ...goal, dayOfMonth: goal.contributionDay || 28, amount: goal.monthlyContribution, name: `Aporte — ${goal.name}` }, "objetivo", start, end));
@@ -337,16 +342,16 @@ export function calculateFinancialHealth(state, referenceDate = new Date()) {
   ];
   const planningScore = planningCriteria.filter((criterion) => criterion.met).length * 25;
   const breakdown = {
-    flujoCaja: { score: Math.round(cashScore), weight: FINANCIAL_HEALTH_WEIGHTS.flujoCaja, reason: `Quedan ${amount(margin)} después de gastos, deuda y aportes planificados.`, action: margin < 0 ? "Reduce gastos o compromisos mensuales." : "Mantén un margen acorde con tu meta de ahorro." },
-    reserva: { score: Math.round(reserveScore), weight: FINANCIAL_HEALTH_WEIGHTS.reserva, reason: `Tu fondo cubre ${inputs.essentialExpenses > 0 ? (Number(state.emergencyFund.current) / inputs.essentialExpenses).toFixed(1) : "0"} meses esenciales.`, action: reserveRatio < 1 ? "Aumenta tu fondo hasta el objetivo configurado." : "Conserva esta reserva separada de gastos cotidianos." },
-    endeudamiento: { score: Math.round(debtScore), weight: FINANCIAL_HEALTH_WEIGHTS.endeudamiento, reason: `Los pagos mensuales de deuda equivalen al ${Math.round(dti * 100)}% del ingreso operativo.`, action: dti > 0.35 ? "Prioriza la deuda de mayor tasa y evita nuevas cuotas." : "Mantén tus pagos al día." },
+    flujoCaja: { score: Math.round(cashScore), weight: FINANCIAL_HEALTH_WEIGHTS.flujoCaja, reason: margin < 0 ? `Al mes te faltan ${fmtBs(-margin, state.profile?.currency)} para cubrir gastos, deudas y aportes.` : `Al mes te sobran ${fmtBs(margin, state.profile?.currency)} después de gastos, deudas y aportes.`, action: margin < 0 ? "Reduce gastos o compromisos mensuales." : "Mantén un margen acorde con tu meta de ahorro." },
+    reserva: { score: Math.round(reserveScore), weight: FINANCIAL_HEALTH_WEIGHTS.reserva, reason: `Tu fondo cubre ${(inputs.essentialExpenses > 0 ? Number(state.emergencyFund.current) / inputs.essentialExpenses : 0).toLocaleString("es-BO", { maximumFractionDigits: 1 })} meses de gastos esenciales.`, action: reserveRatio < 1 ? "Aumenta tu fondo hasta el objetivo configurado." : "Conserva esta reserva separada de gastos cotidianos." },
+    endeudamiento: { score: Math.round(debtScore), weight: FINANCIAL_HEALTH_WEIGHTS.endeudamiento, reason: `Los pagos mensuales de deuda equivalen al ${Math.round(dti * 100)}% de tus ingresos.`, action: dti > 0.35 ? "Prioriza la deuda de mayor tasa y evita nuevas cuotas." : "Mantén tus pagos al día." },
     planificacion: { score: Math.round(planningScore), weight: FINANCIAL_HEALTH_WEIGHTS.planificacion, reason: `${planningCriteria.filter((criterion) => criterion.met).length} de 4 elementos básicos están configurados.`, action: planningScore < 100 ? `Completa: ${planningCriteria.filter((criterion) => !criterion.met).map((criterion) => criterion.label).join(", ")}.` : "Revisa tus supuestos cuando cambie tu situación." },
   };
   const score = Math.round(Object.values(breakdown).reduce((sum, item) => sum + item.score * item.weight, 0));
   const comparison = getMonthlyComparison(state, referenceDate);
   const confidence = comparison.available && comparison.confidence !== "baja" ? "alta" : "media";
   const lowest = Object.entries(breakdown).sort((a, b) => a[1].score - b[1].score)[0];
-  const labels = { flujoCaja: "flujo de caja", reserva: "reserva", endeudamiento: "endeudamiento", planificacion: "planificación" };
+  const labels = { flujoCaja: "lo que te sobra al mes", reserva: "tu ahorro para emergencias", endeudamiento: "el peso de tus deudas", planificacion: "la planificación" };
   return { available: true, score, breakdown, weights: FINANCIAL_HEALTH_WEIGHTS, confidence, missing: [], dti, margin, coverageMonths: Number(state.emergencyFund.current) / inputs.essentialExpenses, resumen: `Tu principal oportunidad está en ${labels[lowest[0]]}.`, inputs };
 }
 

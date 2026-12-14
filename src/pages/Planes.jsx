@@ -61,7 +61,7 @@ export default function Planes() {
           return (
             <button key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={active} aria-controls="planes-panel"
               tabIndex={active ? 0 : -1} onClick={() => choose(t.id)}
-              className={`relative z-10 flex min-h-[52px] sm:min-h-[44px] flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg px-1 text-[11px] sm:text-sm leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${active ? "text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}>
+              className={`relative z-10 flex min-h-[52px] sm:min-h-[44px] flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg px-1 text-xs sm:text-sm leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${active ? "text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}>
               <Icon size={17} aria-hidden="true" className={active ? "text-teal" : ""} />
               <span className="truncate max-w-full"><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></span>
             </button>

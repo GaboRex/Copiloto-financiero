@@ -102,7 +102,7 @@ export default function Copiloto() {
                 <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-paper-raised px-3.5 py-2.5 text-[0.95rem] leading-relaxed whitespace-pre-line">
                   {m.notice ? <p className="mb-1.5 text-xs text-ochre-ink">{m.notice}</p> : null}
                   {m.text}
-                  <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-soft">
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-soft">
                     {m.source === "ia" ? <><Sparkles size={11} aria-hidden="true" />Con IA · cifras de la app</> : "Calculado por la app"}
                   </p>
                 </div>
@@ -119,7 +119,7 @@ export default function Copiloto() {
         {/* Sugerencias en una fila deslizable cuando ya hay conversación. */}
         {!empty ? <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sugerencias">
           {SUGERENCIAS.map((s) => <button key={s} type="button" disabled={pending} onClick={() => enviar(s)}
-            className="shrink-0 whitespace-nowrap rounded-full border border-line px-3 min-h-[36px] text-xs text-ink-soft hover:text-ink hover:bg-paper-raised disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{s}</button>)}
+            className="shrink-0 whitespace-nowrap rounded-full border border-line px-3 min-h-[44px] sm:min-h-[36px] text-xs text-ink-soft hover:text-ink hover:bg-paper-raised disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{s}</button>)}
         </div> : null}
 
         <form onSubmit={(e) => { e.preventDefault(); enviar(); inputRef.current?.focus(); }} className="border-t border-line px-3 pt-2.5 pb-2 sm:px-4">
@@ -134,7 +134,7 @@ export default function Copiloto() {
               <ArrowUp size={19} aria-hidden="true" />
             </button>
           </div>
-          <p className="mt-1.5 px-1 text-[11px] text-ink-soft">
+          <p className="mt-1.5 px-1 text-xs text-ink-soft">
             {aiEnabled ? "Con IA: las cifras salen de la app y Gemini las explica." : "Respuestas calculadas con tus datos."} Revisa antes de decidir.
             {quota ? ` · ${quota.used}/${quota.limit} hoy` : ""}
           </p>

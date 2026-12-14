@@ -2,7 +2,7 @@ import { Home, ArrowLeftRight, Target, BarChart3, Bot, Wallet, Settings } from "
 
 export const MAIN_NAV = [
   { to: "/", label: "Inicio", icon: Home, end: true },
-  { to: "/movimientos", label: "Movimientos", icon: ArrowLeftRight },
+  { to: "/movimientos", label: "Movimientos", short: "Movim.", icon: ArrowLeftRight, also: ["/importar"] },
   { to: "/planes", label: "Planes", icon: Target },
   { to: "/analisis", label: "Análisis", icon: BarChart3 },
   { to: "/copiloto", label: "Copiloto", icon: Bot },
