@@ -45,7 +45,7 @@ export function AppShell() {
             <UserMenu />
           </nav>
         </header>
-        <main id="contenido" tabIndex={-1} className="flex-1 focus:outline-none px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-5xl w-full mx-auto">
+        <main id="contenido" tabIndex={-1} className="flex-1 flex flex-col focus:outline-none px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-5xl w-full mx-auto">
           <GuestBanner />
           {/* La clave por ruta reinicia la animación de entrada en cada cambio de página. */}
           <div key={location.pathname} className="animate-fade-in-up">
@@ -54,8 +54,9 @@ export function AppShell() {
               <Outlet />
             </Suspense>
           </div>
-          {/* El chat del Copiloto ocupa toda la pantalla: sin pie de página. */}
-          {location.pathname !== "/copiloto" ? <SiteFooter /> : null}
+          {/* El chat del Copiloto ocupa toda la pantalla: sin pie de página.
+              En páginas cortas, mt-auto lo lleva al fondo en vez de dejarlo flotando. */}
+          {location.pathname !== "/copiloto" ? <SiteFooter className="mt-auto pt-12" /> : null}
         </main>
       </div>
       <BottomNav />
