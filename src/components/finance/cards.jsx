@@ -6,16 +6,17 @@ import { goalProgress, estimateGoalCompletion } from "../../services/financial/g
 
 export function AccountCard({ account, currency = account.currency, onDelete, onEdit, onTransfer, monthSpending = 0 }) {
   const isCard = account.type === "tarjeta_credito";
+  const isNegative = !isCard && Number(account.balance) < 0;
   return (
     <div className="border border-line rounded-lg p-4 flex flex-col gap-1 bg-paper transition duration-200 hover:shadow-card hover:border-line-strong/50">
       <div className="flex items-center justify-between">
         <span className="font-medium text-sm">{account.name}</span>
         <div className="flex -mr-2">{onEdit ? <IconButton onClick={onEdit} label={`Editar ${account.name}`}><Pencil size={16} aria-hidden="true" /></IconButton> : null}{onDelete ? <IconButton onClick={onDelete} tone="danger" label={`Eliminar ${account.name}`}><Trash2 size={16} aria-hidden="true" /></IconButton> : null}</div>
       </div>
-      <div className={`font-display text-xl font-semibold ${isCard ? "text-brick" : "text-teal"}`}>
-        {fmtBs(Math.abs(account.balance), currency)}
+      <div className={`font-display text-xl font-semibold ${isCard || isNegative ? "text-brick" : "text-teal"}`}>
+        {fmtBs(isCard ? Math.abs(account.balance) : account.balance, currency)}
       </div>
-      <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : "Saldo"}</div>
+      <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : isNegative ? "Saldo en negativo" : "Saldo"}</div>
       {isCard ? <div className="text-ink-soft text-xs">Pago mínimo: {account.minimumPayment ? fmtBs(account.minimumPayment, currency) : "Por completar"} · Día de pago: {account.paymentDay || "Por completar"}</div> : null}
       <div className="mt-2 pt-2 border-t border-dotted border-line flex items-center justify-between gap-2 text-xs">
         <span className="text-ink-soft">Gastado este mes: <strong className="text-ink tabular-nums">{fmtBs(monthSpending, currency)}</strong></span>

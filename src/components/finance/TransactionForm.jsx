@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { fmtBs, localDateString } from "../../services/financial/format.js";
+import { getOverdraft } from "../../services/financial/ledger.js";
 import { Button, Field, Input, Select } from "../ui/primitives.jsx";
 import { CategoryIcon } from "./cards.jsx";
 import { showToast } from "../DataStatus.jsx";
@@ -88,6 +89,11 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
     if (!form.accountId) return setError("Elige la cuenta.");
     if (!form.date) return setError("Elige la fecha.");
     setError("");
+    const overdraft = getOverdraft(state.accounts, { type: form.type, accountId: form.accountId, amount: movementAmount }, transaction);
+    if (overdraft) {
+      const money = (value) => fmtBs(value, state.profile.currency);
+      if (!window.confirm(`“${overdraft.account.name}” tiene ${money(overdraft.current)}. Si guardas este movimiento, su saldo quedará en negativo: ${money(overdraft.after)}. ¿Guardar de todas formas?`)) return;
+    }
     // Sin descripción, el movimiento se llama como su categoría.
     const description = form.description.trim() || category.name;
     if (editing) {

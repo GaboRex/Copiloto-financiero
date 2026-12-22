@@ -283,8 +283,8 @@ export function financeReducer(state, action) {
     case "ADJUST_ACCOUNT_BALANCE": {
       const account = state.accounts.find((item) => item.id === action.payload.id);
       if (!account) return state;
-      const requested = Math.max(0, money(action.payload.balance));
-      const nextBalance = account.type === "tarjeta_credito" ? -requested : requested;
+      const requested = money(action.payload.balance);
+      const nextBalance = account.type === "tarjeta_credito" ? -Math.max(0, requested) : requested;
       const delta = money(nextBalance - (Number(account.balance) || 0));
       if (delta === 0) return state;
       const adjustment = {

@@ -10,7 +10,8 @@ function initialForm(account) {
   return {
     name: account.name || "",
     type: account.type || "ahorro",
-    balance: String(Math.abs(Number(account.balance) || 0)),
+    // En tarjetas se edita la deuda en positivo; en el resto el saldo conserva su signo.
+    balance: String(account.type === "tarjeta_credito" ? Math.abs(Number(account.balance) || 0) : Number(account.balance) || 0),
     creditLimit: account.creditLimit ?? "",
     statementDay: account.statementDay ?? "",
     paymentDay: account.paymentDay ?? "",
@@ -26,6 +27,7 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
   const requestId = useRef(globalThis.crypto?.randomUUID?.() || `account-${Date.now()}-${Math.random()}`);
   const isEditing = Boolean(account);
   const isCard = form.type === "tarjeta_credito";
+  const allowsNegative = isEditing && !isCard;
   // Al editar se conserva el tipo actual aunque ya no esté habilitado para cuentas nuevas.
   const typeOptions = ACCOUNT_TYPES.filter((type) => ENABLED_ACCOUNT_TYPES.includes(type.id) || type.id === account?.type);
 
@@ -34,7 +36,7 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
     const balance = Number(form.balance);
     const creditLimit = Number(form.creditLimit || 0);
     const minimumPayment = Number(form.minimumPayment || 0);
-    if (!form.name.trim() || !Number.isFinite(balance) || balance < 0) return;
+    if (!form.name.trim() || !Number.isFinite(balance) || (balance < 0 && !allowsNegative)) return;
     if (isCard && ((creditLimit > 0 && creditLimit < balance) || minimumPayment < 0 || minimumPayment > balance)) return;
 
     const payload = {
@@ -65,7 +67,7 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
         </Select>
       </Field>
       <Field label={`${isCard ? "Saldo utilizado" : "Saldo actual"} (${state.profile.currency === "USD" ? "USD" : "Bs"})`}>
-        <Input type="number" min="0" step="0.01" value={form.balance} onChange={(event) => setForm((current) => ({ ...current, balance: event.target.value }))} required />
+        <Input type="number" min={allowsNegative ? undefined : "0"} step="0.01" value={form.balance} onChange={(event) => setForm((current) => ({ ...current, balance: event.target.value }))} required />
       </Field>
       {isEditing ? <p className="text-xs text-ink-soft">Si cambias el saldo, se creará un ajuste visible en Movimientos para conservar el historial.</p> : null}
       {isCard ? (

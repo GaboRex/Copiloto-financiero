@@ -32,6 +32,18 @@ export function getTransactionBalanceDelta(transaction) {
   return 0;
 }
 
+// Saldo negativo en que quedaría la cuenta al guardar un ingreso o gasto, o null si no hay
+// nada que advertir. `previous` es el movimiento que se edita: su efecto ya está en el saldo.
+// Las tarjetas no cuentan: su saldo negativo es la deuda utilizada.
+export function getOverdraft(accounts, movement, previous = null) {
+  const account = (accounts || []).find((item) => item.id === movement.accountId);
+  if (!isAssetAccount(account)) return null;
+  const current = Number(account.balance) || 0;
+  const reverted = previous?.accountId === account.id ? getTransactionBalanceDelta(previous) : 0;
+  const after = Math.round((current - reverted + getTransactionBalanceDelta({ type: movement.type, amount: movement.amount })) * 100) / 100;
+  return after < 0 && after < current ? { account, current, after } : null;
+}
+
 export function buildAccountCreation(payload, createId, createdAt = new Date()) {
   const enteredBalance = Math.max(0, Number(payload.balance) || 0);
   const accountId = payload.id || createId("acc");
