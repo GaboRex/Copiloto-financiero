@@ -2,7 +2,7 @@
 // initial_balance, balance_adjustment o internal_transfer explican el libro,
 // pero nunca se tratan como actividad operativa del mes.
 import { addDays, addMonths, clamp, daysBetweenInclusive, endOfMonth, fmtBs, localDateString, nextOccurrence, parseDate, startOfMonth } from "./format.js";
-import { isAssetAccount, isOperatingTransaction, isRealUserTransaction } from "./ledger.js";
+import { getTransactionBalanceDelta, isAssetAccount, isOperatingTransaction, isRealUserTransaction, isSavingsAccount, isSpendingAccount } from "./ledger.js";
 import { paysRecurring } from "./recurring.js";
 
 function amount(value) {
@@ -130,6 +130,41 @@ export function getTotalBalance(state) {
   return amount((state.accounts || []).filter(isAssetAccount).reduce((sum, account) => sum + amount(account.balance), 0));
 }
 
+// Dinero de uso diario: todo menos lo apartado en Ahorros.
+export function getSpendableBalance(state) {
+  return amount((state.accounts || []).filter(isSpendingAccount).reduce((sum, account) => sum + amount(account.balance), 0));
+}
+
+export function getSavingsBalance(state) {
+  return amount((state.accounts || []).filter(isSavingsAccount).reduce((sum, account) => sum + amount(account.balance), 0));
+}
+
+// Balance del periodo partiendo del saldo con el que se llegó a él, para que no salga
+// negativo solo porque los ingresos entran a fin de mes:
+//   saldo anterior + ingresos − gastos − lo apartado en Ahorros
+// Mira las cuentas de uso diario menos lo usado en tarjetas, así que el balance con que
+// cierra un mes es el saldo anterior del siguiente. Los saldos iniciales y ajustes del
+// periodo se suman al saldo anterior: es dinero que ya se tenía, no un ingreso.
+export function getBalanceWithCarryover(state, start, end) {
+  const accounts = (state.accounts || []).filter((account) => !isSavingsAccount(account));
+  const ids = new Set(accounts.map((account) => account.id));
+  const from = dateOnly(start);
+  const { ingresos, gastos } = summarizePeriod(state, start, end);
+  let saldoAnterior = accounts.reduce((sum, account) => sum + amount(account.balance), 0);
+  let aAhorros = 0;
+  (state.transactions || []).forEach((transaction) => {
+    if (!ids.has(transaction.accountId) || dateOnly(transaction.date) < from) return;
+    const delta = getTransactionBalanceDelta(transaction);
+    const inside = inPeriod(transaction.date, start, end);
+    if (inside && transaction.type === "transferencia") aAhorros -= delta;
+    const alreadyOwned = inside && transaction.type !== "transferencia" && !isOperatingTransaction(transaction);
+    if (!alreadyOwned) saldoAnterior -= delta;
+  });
+  saldoAnterior = amount(saldoAnterior);
+  aAhorros = amount(aAhorros);
+  return { saldoAnterior, ingresos, gastos, aAhorros, balance: amount(saldoAnterior + ingresos - gastos - aAhorros) };
+}
+
 export function getCreditCardDebt(state) {
   return amount((state.accounts || []).filter((account) => account.type === "tarjeta_credito").reduce((sum, account) => sum + Math.abs(Math.min(0, amount(account.balance))), 0));
 }
@@ -197,7 +232,7 @@ export function getUpcomingCommitments(state, days = 30, referenceDate = new Dat
 }
 
 export function calculateAvailableMoney(state, referenceDate = new Date()) {
-  const totalBalance = getTotalBalance(state);
+  const totalBalance = getSpendableBalance(state);
   const commitments = getUpcomingCommitments(state, 30, referenceDate);
   const committed = amount(commitments.reduce((sum, item) => sum + item.amount, 0));
   return { totalBalance, committed, available: amount(totalBalance - committed), commitments };
@@ -224,12 +259,12 @@ function projectionRange(mode, referenceDate, days) {
 
 export function projectCashFlow(state, { mode = "rolling_30", days = 30, referenceDate = new Date() } = {}) {
   const range = projectionRange(mode, referenceDate, days);
-  const totalBalance = getTotalBalance(state);
+  const totalBalance = getSpendableBalance(state);
   const settings = state.financialSettings?.projection || {};
   const events = getUpcomingCommitments(state, 30, range.start, range.end).map((item) => ({ ...item, delta: -item.amount }));
   const missing = [];
   const confidenceIssues = [];
-  if (!(state.accounts || []).some(isAssetAccount)) missing.push("una cuenta de activo");
+  if (!(state.accounts || []).some(isSpendingAccount)) missing.push("una cuenta de activo");
 
   const incomes = (state.recurringIncomes || []).filter((item) => item.active !== false && amount(item.amount) > 0);
   if (incomes.length) {

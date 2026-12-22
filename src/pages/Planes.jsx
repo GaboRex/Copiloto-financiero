@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { BudgetsPanel } from "../components/budgets/BudgetsPanel.jsx";
 import { useSearchParams } from "react-router-dom";
 import { CalendarRange, Landmark, LifeBuoy, Plus, Target } from "lucide-react";
+import { isSpendingAccount } from "../services/financial/ledger.js";
 import { useFinanceState, useFinanceDispatch } from "../context/FinanceContext.jsx";
 import { Card, Button, Modal, Field, Input, ProgressBar } from "../components/ui/primitives.jsx";
 import { GoalCard, DebtCard } from "../components/finance/cards.jsx";
@@ -349,7 +350,7 @@ function Deudas() {
             onPay={() => {
               setPayDebt(d);
               setPayAmount("");
-              setPayAccountId(state.accounts.find((a) => a.type !== "tarjeta_credito")?.id || "");
+              setPayAccountId(state.accounts.find(isSpendingAccount)?.id || "");
             }}
             onSimulate={() => {
               setSimDebt(d);
@@ -377,7 +378,7 @@ function Deudas() {
               onChange={(e) => setPayAccountId(e.target.value)}
             >
               <option value="">Selecciona una cuenta</option>
-              {state.accounts.filter((a) => a.type !== "tarjeta_credito").map((a) => (
+              {state.accounts.filter(isSpendingAccount).map((a) => (
                 <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </select>

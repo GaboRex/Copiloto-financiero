@@ -42,11 +42,12 @@ export const ACCOUNT_TYPES = [
   { id: "ahorro", name: "Cuenta de ahorro" },
   { id: "tarjeta_credito", name: "Tarjeta de crédito" },
   { id: "billetera_digital", name: "Billetera digital" },
+  { id: "reserva_ahorro", name: "Ahorros (solo por traspaso)" },
 ];
 
-// Fase inicial: solo se crean cuentas de ahorro. Los demás tipos se habilitarán
+// Fase inicial: solo se crean cuentas de ahorro (uso diario) y Ahorros. Los demás tipos se habilitarán
 // cuando su lógica esté definida; las cuentas existentes de otros tipos se conservan.
-export const ENABLED_ACCOUNT_TYPES = ["ahorro"];
+export const ENABLED_ACCOUNT_TYPES = ["ahorro", "reserva_ahorro"];
 
 export const ACCOUNTS = [
   { id: "acc-banco", name: "Banco", type: "banco", balance: 3000, currency: "BOB" },

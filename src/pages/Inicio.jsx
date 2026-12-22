@@ -11,13 +11,13 @@ import { CopilotBot } from "../components/brand/CopilotBot.jsx";
 import { greeting } from "../layout/AppShell.jsx";
 import { MonthPaceCard } from "../components/finance/MonthPace.jsx";
 import { getMonthPace } from "../services/financial/pace.js";
-import { isRealUserTransaction } from "../services/financial/ledger.js";
+import { isRealUserTransaction, isSpendingAccount } from "../services/financial/ledger.js";
 import { useCountUp } from "../hooks/useCountUp.js";
 import { BudgetsOverview } from "../components/budgets/BudgetsPanel.jsx";
 import { RemindersStack } from "../components/reminders/RemindersStack.jsx";
 import { InstallAppCard } from "../components/pwa/InstallApp.jsx";
 import { NotificationPrompt } from "../components/pwa/NotificationsPanel.jsx";
-import { calculateAvailableMoney, calculateFinancialHealth, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
+import { calculateAvailableMoney, calculateFinancialHealth, getBalanceWithCarryover, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
 import { getFinancialDataReadiness } from "../services/financial/readiness.js";
 import { getMainInsight } from "../services/financial/insights.js";
 import { fmtBs, fmtPct, fmtRango, localDateString, parseDate } from "../services/financial/format.js";
@@ -30,7 +30,7 @@ export default function Inicio() {
   const [params, setParams] = useSearchParams();
   const purchaseOpen = params.get("comprar") === "1";
   const readiness = getFinancialDataReadiness(state);
-  const hasAccounts = state.accounts.some((account) => account.type !== "tarjeta_credito");
+  const hasAccounts = state.accounts.some(isSpendingAccount);
   const showSummary = hasFinancialData(state);
   const [showDetails, setShowDetails] = useStoredFlag("copiloto-financiero:inicio-detalles");
   const setPurchase = (open) => setParams(open ? { comprar: "1" } : {}, { replace: !open });
@@ -139,11 +139,14 @@ function MonthSnapshot({ state, readiness }) {
   const month = readiness.latestMonth;
   const comparison = readiness.comparison?.available ? readiness.comparison : null;
   const currency = state.profile.currency;
+  // El balance parte del saldo con el que empezó el mes (ver getBalanceWithCarryover).
+  const { balance, saldoAnterior, aAhorros } = getBalanceWithCarryover(state, month.start, month.end);
+  const previousBalance = comparison ? getBalanceWithCarryover(state, comparison.previous.start, comparison.previous.end).balance : undefined;
   const monthName = new Date().toLocaleDateString("es-BO", { month: "long" });
   const tiles = [
     { key: "ingresos", label: "Ingresos", value: month.ingresos, previous: comparison?.previous.ingresos, icon: ArrowDownLeft, goodWhenUp: true, tone: "text-teal bg-teal/10" },
     { key: "gastos", label: "Gastos", value: month.gastos, previous: comparison?.previous.gastos, icon: ArrowUpRight, goodWhenUp: false, tone: "text-ochre-ink bg-ochre/15" },
-    { key: "balance", label: "Balance", value: month.balanceNeto, previous: comparison?.previous.balanceNeto, icon: Scale, goodWhenUp: true, tone: month.balanceNeto < 0 ? "text-brick bg-brick/10" : "text-teal bg-teal/10" },
+    { key: "balance", label: "Balance", value: balance, previous: previousBalance, icon: Scale, goodWhenUp: true, tone: balance < 0 ? "text-brick bg-brick/10" : "text-teal bg-teal/10" },
   ];
   return <section aria-label={`Resumen de ${monthName}`}>
     <div className="flex items-baseline justify-between gap-2 mb-2.5"><h2 className="font-display font-semibold text-lg first-letter:uppercase">{monthName}</h2>{comparison ? <span className="text-xs text-ink-soft">vs. {fmtRango(comparison.previous.start, comparison.previous.end)}</span> : null}</div>
@@ -159,6 +162,7 @@ function MonthSnapshot({ state, readiness }) {
         </div>;
       })}
     </div>
+    {saldoAnterior || aAhorros ? <p className="mt-2 text-xs text-ink-soft tabular-nums">Balance = {fmtBs(saldoAnterior, currency)} de saldo anterior + ingresos − gastos{aAhorros > 0 ? ` − ${fmtBs(aAhorros, currency)} que pasaste a ahorros` : aAhorros < 0 ? ` + ${fmtBs(-aAhorros, currency)} que sacaste de ahorros` : ""}.</p> : null}
   </section>;
 }
 

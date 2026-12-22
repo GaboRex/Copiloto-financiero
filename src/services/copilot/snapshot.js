@@ -7,7 +7,7 @@
 // que tú defines para planificar), recortados a 40 caracteres.
 //
 // Todos los números salen de las reglas de la app: el modelo solo los explica.
-import { calculateAvailableMoney, calculateFinancialHealth, getCategoryTrends, getCreditCardDebt, getEmergencyFundStatus, getManualDebts, getUpcomingCommitments, summarizeByCategory, summarizeMonth } from "../financial/calculations.js";
+import { calculateAvailableMoney, calculateFinancialHealth, getBalanceWithCarryover, getCategoryTrends, getCreditCardDebt, getEmergencyFundStatus, getManualDebts, getSavingsBalance, getUpcomingCommitments, summarizeByCategory, summarizeMonth } from "../financial/calculations.js";
 import { getMonthPace } from "../financial/pace.js";
 import { goalProgress, estimateGoalCompletion } from "../financial/goals.js";
 import { summarizeBudgets } from "../financial/budgets.js";
@@ -18,8 +18,10 @@ const label = (text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, 
 const COMMITMENT_KIND = { gasto_recurrente: "pago fijo", deuda: "cuota de deuda", tarjeta: "pago mínimo de tarjeta", objetivo: "aporte a objetivo" };
 const PACE_STATUS = { con_margen: "vas bien (con margen)", al_dia: "al día", adelantado: "adelantado (gastó más de lo previsto, aún recuperable)", riesgo: "en riesgo (al ritmo actual no llega a fin de mes)", excedido: "excedido (ya usó el plan del mes)", sin_margen: "sin margen tras pagos fijos" };
 
-function monthSummary(summary) {
-  return { ingresos: summary.ingresos, gastos: summary.gastos, balance: summary.balanceNeto, desde: summary.start, hasta: summary.end };
+// balance es el que se ve en Inicio: parte del saldo con el que empezó el mes.
+function monthSummary(state, summary) {
+  const { saldoAnterior, aAhorros, balance } = getBalanceWithCarryover(state, summary.start, summary.end);
+  return { saldoAnterior, ingresos: summary.ingresos, gastos: summary.gastos, pasadoAAhorros: aAhorros, balance, ingresosMenosGastos: summary.balanceNeto, desde: summary.start, hasta: summary.end };
 }
 
 export function buildCopilotSnapshot(state, referenceDate = new Date()) {
@@ -35,6 +37,7 @@ export function buildCopilotSnapshot(state, referenceDate = new Date()) {
     moneda: currency === "USD" ? "USD" : "Bs (bolivianos)",
     dinero: {
       saldoEnCuentas: cash.totalBalance,
+      ahorrosApartados: getSavingsBalance(state),
       comprometido30Dias: cash.committed,
       disponibleParaGastar: cash.available,
       cantidadDeCuentas: (state.accounts || []).filter((account) => account.type !== "tarjeta_credito").length,
@@ -50,8 +53,8 @@ export function buildCopilotSnapshot(state, referenceDate = new Date()) {
       proyeccionGastoDelMes: pace.projected,
       dia: pace.day, diasDelMes: pace.daysInMonth, diasRestantes: pace.daysLeft,
     } : null,
-    mesActual: monthSummary(summarizeMonth(state, "current", referenceDate)),
-    mesAnterior: monthSummary(summarizeMonth(state, "previous", referenceDate)),
+    mesActual: monthSummary(state, summarizeMonth(state, "current", referenceDate)),
+    mesAnterior: monthSummary(state, summarizeMonth(state, "previous", referenceDate)),
     gastosPorCategoriaEsteMes: summarizeByCategory(state, "current", referenceDate).slice(0, 10).map((item) => ({ categoria: label(item.name), monto: item.amount })),
     tendenciasPorCategoria: getCategoryTrends(state, referenceDate).slice(0, 8).map((item) => ({
       categoria: label(item.name), esteMes: item.current, mesAnteriorMismoTramo: item.previous,

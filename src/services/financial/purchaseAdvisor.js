@@ -1,4 +1,5 @@
 import { calculateAvailableMoney, getDataQuality, getEmergencyFundStatus, getTotalDebtBalance, projectCashFlow } from "./calculations.js";
+import { isSpendingAccount } from "./ledger.js";
 
 function round(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
@@ -15,7 +16,7 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
   const settings = state.financialSettings || {};
   const incompleteCards = (state.accounts || []).filter((account) => account.type === "tarjeta_credito" && Number(account.balance) < 0 && (!(Number(account.minimumPayment) > 0) || !account.paymentDay));
   const missing = [];
-  if (!(state.accounts || []).some((account) => account.type !== "tarjeta_credito")) missing.push("una cuenta de activo");
+  if (!(state.accounts || []).some(isSpendingAccount)) missing.push("una cuenta de activo");
   if (!settings.essentialExpensesConfigured || !(emergency.essentialMonthly > 0)) missing.push("gastos esenciales");
   if (!state.emergencyFund?.configured) missing.push("objetivo y monto del fondo de emergencia");
   if (!(settings.debtStatus === "none" || settings.debtStatus === "has_debt")) missing.push("situación de deudas");

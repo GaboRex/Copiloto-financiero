@@ -5,9 +5,9 @@ import { AccountForm } from "../components/finance/AccountForm.jsx";
 import { AccountCard, AlertBanner } from "../components/finance/cards.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 import { Button, Card, Modal } from "../components/ui/primitives.jsx";
-import { getCreditCardDebt, getTotalBalance } from "../services/financial/calculations.js";
+import { getCreditCardDebt, getSavingsBalance, getTotalBalance } from "../services/financial/calculations.js";
 import { fmtBs, isSameMonth } from "../services/financial/format.js";
-import { isOperatingTransaction } from "../services/financial/ledger.js";
+import { isOperatingTransaction, isSavingsAccount } from "../services/financial/ledger.js";
 
 export default function Cuentas() {
   const state = useFinanceState();
@@ -16,6 +16,7 @@ export default function Cuentas() {
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
   // Gastos reales de este mes por cuenta: útil si repartes el sueldo en varias cuentas.
+  const hasSavings = state.accounts.some(isSavingsAccount);
   const monthSpending = new Map();
   state.transactions.forEach((transaction) => {
     if (transaction.type === "gasto" && isOperatingTransaction(transaction) && isSameMonth(transaction.date, new Date())) {
@@ -39,7 +40,7 @@ export default function Cuentas() {
       <div className="flex items-center justify-between flex-wrap gap-3"><h1 className="font-display text-2xl font-semibold">Cuentas</h1><div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => setModalOpen(true)}><Plus size={14} /> Agregar cuenta</Button></div></div>
       {notice ? <AlertBanner level="warning">{notice}</AlertBanner> : null}
       <div className="grid sm:grid-cols-2 gap-4 stagger">
-        <Card><div className="text-ink-soft text-xs">Total en tus cuentas</div><div className={`font-display text-2xl font-semibold ${getTotalBalance(state) < 0 ? "text-brick" : "text-teal"}`}>{fmtBs(getTotalBalance(state), state.profile.currency)}</div></Card>
+        <Card><div className="text-ink-soft text-xs">Total en tus cuentas</div><div className={`font-display text-2xl font-semibold ${getTotalBalance(state) < 0 ? "text-brick" : "text-teal"}`}>{fmtBs(getTotalBalance(state), state.profile.currency)}</div>{hasSavings ? <p className="mt-1 text-xs text-ink-soft">Incluye <strong className="text-ink tabular-nums">{fmtBs(getSavingsBalance(state), state.profile.currency)}</strong> en ahorros</p> : null}</Card>
         <Card><div className="text-ink-soft text-xs">Saldo utilizado en tarjetas</div><div className="font-display text-2xl font-semibold text-brick">{fmtBs(getCreditCardDebt(state), state.profile.currency)}</div></Card>
       </div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger">

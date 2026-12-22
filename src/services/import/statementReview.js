@@ -1,6 +1,6 @@
 // Prepara la revisión de un extracto: qué ya está registrado, qué es un traspaso
 // entre cuentas propias y qué categoría sugerir. Nada se guarda hasta confirmar.
-import { getTransactionBalanceDelta, isAssetAccount } from "../financial/ledger.js";
+import { getTransactionBalanceDelta, isAssetAccount, isSpendingAccount } from "../financial/ledger.js";
 import { daysBetweenInclusive } from "../financial/format.js";
 
 const money = (value) => Math.round((Number(value) || 0) * 100) / 100;
@@ -112,7 +112,7 @@ export function transferOptions(state, accountId, type) {
 }
 
 export function buildStatementTransactions(state, { accountId, items = [] }) {
-  if (!state.accounts.some((account) => account.id === accountId && isAssetAccount(account))) return [];
+  if (!state.accounts.some((account) => account.id === accountId && isSpendingAccount(account))) return [];
   const ids = new Set(state.transactions.map((tx) => tx.id));
   return items.flatMap((item) => {
     const amount = money(item.amount);
@@ -161,7 +161,7 @@ export function rememberAccounts(statement, accountId, items, storage = globalTh
 }
 
 export function importableAccounts(state) {
-  return state.accounts.filter((account) => isAssetAccount(account) && account.currency !== "USD");
+  return state.accounts.filter((account) => isSpendingAccount(account) && account.currency !== "USD");
 }
 
 // Cuenta recordada o, si no, la única cuyo nombre menciona al banco.

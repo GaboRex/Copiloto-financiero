@@ -2,7 +2,7 @@
 // se puede probar en Node y reutilizar al reintentar guardados tras un conflicto.
 import { buildStatementTransactions } from "../services/import/statementReview.js";
 import { buildEmptyState, buildDemoState } from "../data/mockData.js";
-import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta, isAssetAccount } from "../services/financial/ledger.js";
+import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta, isAssetAccount, isSavingsAccount, isSpendingAccount } from "../services/financial/ledger.js";
 import { localDateString } from "../services/financial/format.js";
 import { sanitizeBudget, sanitizeBudgetLink } from "../services/financial/budgets.js";
 import { buildCategories, categoryUsage, CATEGORY_NAME_MAX, isDefaultCategory, nextCustomColor, normalizeCategoryName } from "../services/financial/categories.js";
@@ -15,9 +15,14 @@ function money(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
 }
 
-// La cuenta de un presupuesto debe existir y poder pagar (no una tarjeta de crédito).
+// Ingresos y gastos van a cualquier cuenta menos a Ahorros, que solo admite traspasos.
+function acceptsMovements(accounts, accountId) {
+  return (accounts || []).some((account) => account.id === accountId && !isSavingsAccount(account));
+}
+
+// La cuenta de un presupuesto debe existir y poder pagar (no una tarjeta ni Ahorros).
 function withValidAccount(budget, accounts = []) {
-  const valid = accounts.some((account) => account.id === budget.accountId && isAssetAccount(account));
+  const valid = accounts.some((account) => account.id === budget.accountId && isSpendingAccount(account));
   return valid ? budget : { ...budget, accountId: null };
 }
 
@@ -166,7 +171,7 @@ export function financeReducer(state, action) {
     case "ADD_TRANSACTION": {
       const amount = money(action.payload.amount);
       if (!Number.isFinite(amount) || amount <= 0) return state;
-      if (!(state.accounts || []).some((account) => account.id === action.payload.accountId)) return state;
+      if (!acceptsMovements(state.accounts, action.payload.accountId)) return state;
       const tx = sanitizeBudgetLink({ id: uid("tx"), origin: "user", generated: false, ...action.payload, amount, linkedAccountId: action.payload.accountId }, state.budgets);
       const accounts = (state.accounts || []).map((a) => {
         if (a.id !== tx.accountId) return a;
@@ -237,7 +242,7 @@ export function financeReducer(state, action) {
       // un balanceDelta heredado dejaría el saldo desactualizado tras editar el monto.
       if (next.type === "ingreso" || next.type === "gasto") delete next.balanceDelta;
       Object.assign(next, sanitizeBudgetLink(next, state.budgets));
-      if (!(next.amount > 0) || !(state.accounts || []).some((account) => account.id === next.accountId)) return state;
+      if (!(next.amount > 0) || !acceptsMovements(state.accounts, next.accountId)) return state;
       let accounts = state.accounts;
       accounts = accounts.map((a) => {
         let balance = Number(a.balance) || 0;
@@ -278,11 +283,19 @@ export function financeReducer(state, action) {
 
     case "UPDATE_ACCOUNT":
     case "UPDATE_ACCOUNT_METADATA":
-      return { ...state, accounts: state.accounts.map((a) => (a.id === action.payload.id ? { ...a, ...action.payload, balance: a.balance } : a)) };
+      return {
+        ...state,
+        accounts: state.accounts.map((a) => {
+          if (a.id !== action.payload.id) return a;
+          const next = { ...a, ...action.payload, balance: a.balance };
+          // Una cuenta no se convierte en Ahorros (ni al revés): su historial no cumpliría la regla.
+          return isSavingsAccount(next) === isSavingsAccount(a) ? next : { ...next, type: a.type };
+        }),
+      };
 
     case "ADJUST_ACCOUNT_BALANCE": {
       const account = state.accounts.find((item) => item.id === action.payload.id);
-      if (!account) return state;
+      if (!account || isSavingsAccount(account)) return state;
       const requested = money(action.payload.balance);
       const nextBalance = account.type === "tarjeta_credito" ? -Math.max(0, requested) : requested;
       const delta = money(nextBalance - (Number(account.balance) || 0));
@@ -405,7 +418,7 @@ export function financeReducer(state, action) {
     case "PAY_DEBT": {
       const debt = state.debts.find((d) => d.id === action.payload.id);
       const amount = Number(action.payload.amount);
-      const account = state.accounts.find((a) => a.id === action.payload.accountId && a.type !== "tarjeta_credito");
+      const account = state.accounts.find((a) => a.id === action.payload.accountId && isSpendingAccount(a));
       if (!debt || !account || !Number.isFinite(amount) || amount <= 0) return state;
       const payment = Math.min(
         amount,

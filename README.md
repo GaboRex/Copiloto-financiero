@@ -59,6 +59,7 @@ Los datos se guardan solo en ese navegador. Sirve para trabajar la UI sin creden
    2. `supabase/migrations/202611200001_incremental_sync.sql`
    3. `supabase/migrations/202611270001_budgets.sql` (presupuestos por proyecto o evento)
    4. `supabase/migrations/202611280001_push_notifications.sql` (notificaciones push)
+   5. El resto de `supabase/migrations`, en orden de fecha. La última, `202612220001_savings_accounts.sql`, habilita las cuentas de Ahorros y debe aplicarse antes de publicar esa versión de la app.
 
    Alternativa con CLI (no necesita Docker): `npx supabase login`, `npx supabase link --project-ref <ref>` y `npx supabase db push`.
 3. En **Project Settings > API** copiar la *Project URL* y la clave *anon public*.

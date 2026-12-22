@@ -15,6 +15,20 @@ export function isAssetAccount(account) {
   return Boolean(account) && !isCreditCard(account);
 }
 
+// Ahorros: una cuenta aparte. El dinero solo entra y sale por traspaso entre cuentas,
+// y no cuenta como disponible para gastar. (El tipo "ahorro" es la cuenta bancaria de
+// uso diario: "Cuenta de ahorro".)
+export const SAVINGS_ACCOUNT_TYPE = "reserva_ahorro";
+
+export function isSavingsAccount(account) {
+  return account?.type === SAVINGS_ACCOUNT_TYPE;
+}
+
+// Cuentas de uso diario: admiten ingresos, gastos y ajustes de saldo.
+export function isSpendingAccount(account) {
+  return isAssetAccount(account) && !isSavingsAccount(account);
+}
+
 export function isOperatingTransaction(transaction) {
   return (transaction?.type === "ingreso" || transaction?.type === "gasto")
     && !NON_OPERATING_ORIGINS.has(transaction.origin);
@@ -37,7 +51,7 @@ export function getTransactionBalanceDelta(transaction) {
 // Las tarjetas no cuentan: su saldo negativo es la deuda utilizada.
 export function getOverdraft(accounts, movement, previous = null) {
   const account = (accounts || []).find((item) => item.id === movement.accountId);
-  if (!isAssetAccount(account)) return null;
+  if (!isSpendingAccount(account)) return null;
   const current = Number(account.balance) || 0;
   const reverted = previous?.accountId === account.id ? getTransactionBalanceDelta(previous) : 0;
   const after = Math.round((current - reverted + getTransactionBalanceDelta({ type: movement.type, amount: movement.amount })) * 100) / 100;
@@ -45,7 +59,8 @@ export function getOverdraft(accounts, movement, previous = null) {
 }
 
 export function buildAccountCreation(payload, createId, createdAt = new Date()) {
-  const enteredBalance = Math.max(0, Number(payload.balance) || 0);
+  // Los ahorros siempre empiezan en cero: su saldo solo viene de traspasos.
+  const enteredBalance = isSavingsAccount(payload) ? 0 : Math.max(0, Number(payload.balance) || 0);
   const accountId = payload.id || createId("acc");
   const creditCard = payload.type === "tarjeta_credito";
   const account = {

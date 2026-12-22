@@ -3,8 +3,8 @@
 // Un día de gasto grande no es un problema si el mes en conjunto va bien;
 // solo avisamos cuando la tendencia no llega a fin de mes.
 import { endOfMonth, startOfMonth } from "./format.js";
-import { isAssetAccount, isOperatingTransaction } from "./ledger.js";
-import { getTotalBalance, getUpcomingCommitments, projectCashFlow } from "./calculations.js";
+import { isOperatingTransaction, isSpendingAccount } from "./ledger.js";
+import { getSpendableBalance, getUpcomingCommitments, projectCashFlow } from "./calculations.js";
 import { matchesActiveRecurringExpense } from "./recurring.js";
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
@@ -40,7 +40,7 @@ function monthlyIncome(state, monthStart, today) {
 }
 
 export function getMonthPace(state, referenceDate = new Date()) {
-  if (!(state.accounts || []).some(isAssetAccount)) return { available: false };
+  if (!(state.accounts || []).some(isSpendingAccount)) return { available: false };
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const monthStart = startOfMonth(today);
   const monthEnd = endOfMonth(today);
@@ -57,7 +57,7 @@ export function getMonthPace(state, referenceDate = new Date()) {
   const pendingCommitments = getUpcomingCommitments(state, 31, today, monthEnd).reduce((sum, item) => sum + item.amount, 0);
   const cashFlow = projectCashFlow(state, { mode: "month_end", referenceDate: today });
   const pendingIncome = cashFlow.available ? cashFlow.expectedIncome : 0;
-  const capacity = round(spent + Math.max(0, getTotalBalance(state) + pendingIncome - pendingCommitments));
+  const capacity = round(spent + Math.max(0, getSpendableBalance(state) + pendingIncome - pendingCommitments));
 
   // Plan del mes para el día a día, por orden de preferencia.
   const manual = Number(state.financialSettings?.projection?.expectedVariableExpenses);

@@ -4,7 +4,7 @@ import { useFinanceState } from "../../context/FinanceContext.jsx";
 import { Button, Field, IconButton, Input, Select } from "../ui/primitives.jsx";
 import { fmtBs } from "../../services/financial/format.js";
 import { cleanLinks, MAX_ITEM_LINKS } from "../../services/financial/budgets.js";
-import { isAssetAccount } from "../../services/financial/ledger.js";
+import { isSpendingAccount } from "../../services/financial/ledger.js";
 
 // Plantillas para no empezar de cero: solo sugieren nombres de partidas.
 const TEMPLATES = [
@@ -33,7 +33,7 @@ function initialForm(budget) {
 
 export function BudgetForm({ budget = null, currency = "BOB", onSubmit }) {
   const state = useFinanceState();
-  const accounts = state.accounts.filter(isAssetAccount);
+  const accounts = state.accounts.filter(isSpendingAccount);
   const [form, setForm] = useState(() => initialForm(budget));
   // Partidas con notas abiertas; las que ya tienen notas o links empiezan abiertas.
   const [open, setOpen] = useState(() => new Set(form.items.filter((item) => item.note || item.links).map((item) => item.id)));

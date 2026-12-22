@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { ArrowDown, Plus, X } from "lucide-react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { fmtBs, localDateString } from "../../services/financial/format.js";
-import { isAssetAccount, isCreditCard } from "../../services/financial/ledger.js";
+import { isAssetAccount, isCreditCard, isSavingsAccount } from "../../services/financial/ledger.js";
 import { Button, Field, IconButton, Input, Select } from "../ui/primitives.jsx";
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
@@ -18,7 +18,7 @@ export function TransferForm({ onSuccess, initialFromAccountId = null }) {
   const sources = state.accounts.filter(isAssetAccount);
   const destinations = state.accounts.filter((account) => isAssetAccount(account) || isCreditCard(account));
 
-  const defaultSource = sources.find((account) => account.id === initialFromAccountId) || [...sources].sort((a, b) => b.balance - a.balance)[0];
+  const defaultSource = sources.find((account) => account.id === initialFromAccountId) || [...sources].sort((a, b) => Number(isSavingsAccount(a)) - Number(isSavingsAccount(b)) || b.balance - a.balance)[0];
   const [fromAccountId, setFromAccountId] = useState(defaultSource?.id || "");
   const [rows, setRows] = useState(() => [newRow(destinations.find((account) => account.id !== defaultSource?.id)?.id || "")]);
   const [date, setDate] = useState(localDateString());
@@ -43,7 +43,7 @@ export function TransferForm({ onSuccess, initialFromAccountId = null }) {
 
   if (sources.length < 1 || destinations.length < 2) {
     return <div className="text-sm text-ink-soft">
-      <p>Para hacer un traspaso necesitas al menos dos cuentas, por ejemplo tu banco principal y otra cuenta o billetera.</p>
+      <p>Para hacer un traspaso necesitas al menos dos cuentas, por ejemplo tu banco principal y una de Ahorros. Puedes crearla en Cuentas.</p>
     </div>;
   }
 

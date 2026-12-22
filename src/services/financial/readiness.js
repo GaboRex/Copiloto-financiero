@@ -1,6 +1,6 @@
 import { getFinancialHealthInputs, getMonthlyComparison, projectCashFlow, summarizePeriod } from "./calculations.js";
 import { endOfMonth, startOfMonth } from "./format.js";
-import { getRealMovementProgress } from "./ledger.js";
+import { getRealMovementProgress, isSpendingAccount } from "./ledger.js";
 
 export function summarizeMonthKey(state, key) {
   const [year, month] = key.split("-").map(Number);
@@ -25,7 +25,7 @@ export function getFinancialDataReadiness(state, referenceDate = new Date()) {
   const healthInputs = getFinancialHealthInputs(state, referenceDate);
   const monthEndProjection = projectCashFlow(state, { mode: "month_end", referenceDate });
   const rollingProjection = projectCashFlow(state, { mode: "rolling_30", referenceDate });
-  const hasAccounts = (state.accounts || []).some((account) => account.type !== "tarjeta_credito");
+  const hasAccounts = (state.accounts || []).some(isSpendingAccount);
   const hasEssentialExpenses = Boolean(settings.essentialExpensesConfigured) && healthInputs.essentialExpenses > 0;
   const hasSavingsGoal = Number(settings.savingsTargetValue) > 0;
   const hasDebtConfiguration = settings.debtStatus === "none" || (settings.debtStatus === "has_debt" && healthInputs.missing.every((item) => item !== "los detalles de tus deudas"));

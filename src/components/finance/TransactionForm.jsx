@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { fmtBs, localDateString } from "../../services/financial/format.js";
-import { getOverdraft } from "../../services/financial/ledger.js";
+import { getOverdraft, isSavingsAccount } from "../../services/financial/ledger.js";
 import { Button, Field, Input, Select } from "../ui/primitives.jsx";
 import { CategoryIcon } from "./cards.jsx";
 import { showToast } from "../DataStatus.jsx";
+
+// Ahorros no aparece: ahí solo se mueve dinero con traspasos.
+const movementAccounts = (state) => state.accounts.filter((account) => !isSavingsAccount(account));
 
 const newId = () => `tx-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
@@ -31,10 +34,11 @@ function buildInitialForm(state, type, transaction, budgetId = null, budgetItemI
   };
   // Un gasto de presupuesto sale, por defecto, de la cuenta elegida para ese presupuesto.
   const budgetAccount = (state.budgets || []).find((budget) => budget.id === budgetId)?.accountId;
-  const base = { description: "", amount: "", date: localDateString(), category: "", accountId: (state.accounts.some((account) => account.id === budgetAccount) && budgetAccount) || state.accounts[0]?.id || "", paymentMethod: "", type, budgetId, budgetItemId, recurringId: null };
+  const accounts = movementAccounts(state);
+  const base = { description: "", amount: "", date: localDateString(), category: "", accountId: (accounts.some((account) => account.id === budgetAccount) && budgetAccount) || accounts[0]?.id || "", paymentMethod: "", type, budgetId, budgetItemId, recurringId: null };
   if (!prefill) return base;
   // Valores sugeridos (p. ej. desde un recordatorio): solo se usan si son válidos.
-  const validAccount = state.accounts.some((account) => account.id === prefill.accountId);
+  const validAccount = accounts.some((account) => account.id === prefill.accountId);
   const validCategory = state.categories.some((category) => category.id === prefill.category && category.type === type);
   return {
     ...base,
@@ -64,6 +68,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
   const dispatch = useFinanceDispatch();
   const [form, setForm] = useState(() => buildInitialForm(state, initialType, transaction, initialBudgetId, initialBudgetItemId, prefill));
   const editing = Boolean(transaction);
+  const accounts = movementAccounts(state);
   const [error, setError] = useState("");
   const availableCategories = orderedCategories(state, form.type);
   const selectableBudgets = (state.budgets || []).filter((budget) => budget.status !== "closed" || budget.id === form.budgetId);
@@ -71,7 +76,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
   function changeBudget(value) {
     const [budgetId, budgetItemId] = value ? value.split("::") : [null, null];
     const budgetAccount = (state.budgets || []).find((budget) => budget.id === budgetId)?.accountId;
-    const useAccount = !editing && state.accounts.some((account) => account.id === budgetAccount);
+    const useAccount = !editing && accounts.some((account) => account.id === budgetAccount);
     setForm((current) => ({ ...current, budgetId: budgetId || null, budgetItemId: budgetItemId || null, ...(useAccount ? { accountId: budgetAccount } : {}) }));
   }
 
@@ -112,7 +117,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
   }
 
   const currencyLabel = state.profile.currency === "USD" ? "USD" : "Bs";
-  if (state.accounts.length === 0) return <div className="rounded border border-dashed border-line bg-paper-raised p-4 text-sm text-ink-soft">Añade una cuenta antes de registrar un movimiento.</div>;
+  if (accounts.length === 0) return <div className="rounded border border-dashed border-line bg-paper-raised p-4 text-sm text-ink-soft">Añade una cuenta antes de registrar un movimiento.</div>;
 
   const typeButton = (type, label) => <button type="button" aria-pressed={form.type === type} onClick={() => changeType(type)}
     className={`min-h-[44px] rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${form.type === type ? "bg-paper text-ink shadow-card" : "text-ink-soft hover:text-ink"}`}>{label}</button>;
@@ -141,7 +146,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
       <Field label="Descripción (opcional)"><Input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} placeholder={form.type === "ingreso" ? "Ej. Sueldo de diciembre" : "Ej. Almuerzo con amigos"} /></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Fecha"><Input type="date" value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} /></Field>
-        <Field label="Cuenta"><Select value={form.accountId} onChange={(event) => setForm((current) => ({ ...current, accountId: event.target.value }))}>{state.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
+        <Field label="Cuenta"><Select value={form.accountId} onChange={(event) => setForm((current) => ({ ...current, accountId: event.target.value }))}>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
       </div>
       {form.type === "gasto" && selectableBudgets.length ? <BudgetSelect budgets={selectableBudgets} value={budgetValue} onChange={changeBudget} /> : null}
       {error ? <p role="alert" className="rounded-lg bg-brick/10 px-3 py-2 text-sm text-brick">{error}</p> : null}
