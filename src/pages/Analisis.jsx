@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { Button, Card, Modal, ProgressBar } from "../components/ui/primitives.jsx";
 import { InsightCard } from "../components/finance/cards.jsx";
 import { FinancialHealthSetupForm, ProjectionSetupForm } from "../components/finance/AnalysisSetupForms.jsx";
+import { ExpectedMonthCard } from "../components/reports/ExpectedMonthCard.jsx";
+import { InflowsOutflowsCard } from "../components/reports/InflowsOutflowsCard.jsx";
+import { IncomeStatementCard } from "../components/reports/IncomeStatementCard.jsx";
+import { chartTooltip } from "../components/reports/chartParts.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
-import { calculateFinancialHealth, getCategoryTrends, summarizeByCategory } from "../services/financial/calculations.js";
+import { calculateFinancialHealth, getCategoryTrends } from "../services/financial/calculations.js";
 import { getFinancialDataReadiness } from "../services/financial/readiness.js";
 import { generateInsights } from "../services/financial/insights.js";
 import { fmtBs, fmtPct, fmtRango } from "../services/financial/format.js";
@@ -21,8 +25,6 @@ export default function Analisis() {
   const [setup, setSetup] = useState(params.get("config") || null);
   const readiness = getFinancialDataReadiness(state);
   const health = calculateFinancialHealth(state);
-  const categories = summarizeByCategory(state);
-  const categoriesTotal = categories.reduce((sum, item) => sum + item.amount, 0) || 1;
   const trends = getCategoryTrends(state);
   const insights = generateInsights(state);
   const comparison = readiness.comparison;
@@ -35,9 +37,14 @@ export default function Analisis() {
   ] : [];
   return <div className="flex flex-col gap-5">
     <h1 className="font-display text-2xl font-semibold">Análisis</h1>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+      <ExpectedMonthCard />
+      <InflowsOutflowsCard />
+    </div>
+    <IncomeStatementCard />
     <div className="grid lg:grid-cols-2 gap-5">
-      <Card title="Gastos por categoría">{categories.length ? <div className="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[190px_minmax(0,1fr)] items-center gap-4"><div className="relative w-full max-w-[220px] mx-auto"><ResponsiveContainer width="100%" height={190}><PieChart><Pie data={categories} dataKey="amount" nameKey="name" innerRadius={58} outerRadius={82} paddingAngle={2} stroke="none">{categories.map((item) => <Cell key={item.categoryId} fill={item.color} />)}</Pie><Tooltip formatter={(value) => fmtBs(value, state.profile.currency)} /></PieChart></ResponsiveContainer><div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p className="text-xs text-ink-soft">Total</p><p className="font-display text-base font-semibold tabular-nums">{fmtBs(categoriesTotal, state.profile.currency)}</p></div></div></div><ul className="flex-1 w-full text-sm">{categories.map((item) => <li key={item.categoryId} className="flex items-center gap-2 py-1.5 border-b border-dotted border-line last:border-none"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} /><span className="flex-1 min-w-0 truncate">{item.name}</span><span className="text-xs text-ink-soft tabular-nums">{fmtPct(item.amount / categoriesTotal)}</span><span className="text-right font-medium tabular-nums whitespace-nowrap">{fmtBs(item.amount, state.profile.currency)}</span></li>)}</ul></div> : <Empty text="Registra un gasto real para ver su distribución." />}</Card>
-      <Card title={comparison.label}>{!comparison.available ? <Empty text="Se necesitan ingresos y gastos reales en ambos periodos equivalentes. Los saldos iniciales y ajustes no cuentan." /> : <><p className="text-xs text-ink-soft mb-2">{fmtRango(comparison.current.start, comparison.current.end)} frente a {fmtRango(comparison.previous.start, comparison.previous.end)} · {comparison.partial ? "mismos días de cada mes" : "meses completos"} · precisión {comparison.confidence}</p><ResponsiveContainer width="100%" height={220}><BarChart data={comparisonData} barGap={4}><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} width={52} tickFormatter={(value) => Number(value).toLocaleString("es-BO")} /><Tooltip formatter={(value) => fmtBs(value, state.profile.currency)} /><Bar dataKey="anterior" fill="rgb(var(--chart-muted))" name="Mes anterior" radius={[4, 4, 0, 0]} /><Bar dataKey="actual" fill="rgb(var(--teal))" name="Este mes" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer><div className="flex justify-center gap-4 text-xs text-ink-soft mb-2"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[rgb(var(--chart-muted))]" />Mes anterior</span><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-teal" />Este mes</span></div><dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">{comparisonData.map((item) => <div key={item.name}><dt className="text-ink-soft">{item.name}</dt><dd className="font-medium tabular-nums text-ink">{fmtBs(item.actual, state.profile.currency)}</dd><dd className="text-ink-soft tabular-nums">antes {fmtBs(item.anterior, state.profile.currency)}</dd></div>)}</dl></>}</Card>
+      <Card title={comparison.label}>{!comparison.available ? <Empty text="Se necesitan ingresos y gastos reales en ambos periodos equivalentes. Los saldos iniciales y ajustes no cuentan." /> : <><p className="text-xs text-ink-soft mb-2">{fmtRango(comparison.current.start, comparison.current.end)} frente a {fmtRango(comparison.previous.start, comparison.previous.end)} · {comparison.partial ? "mismos días de cada mes" : "meses completos"} · precisión {comparison.confidence}</p><ResponsiveContainer width="100%" height={220}><BarChart data={comparisonData} barGap={4}><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} width={52} tickFormatter={(value) => Number(value).toLocaleString("es-BO")} /><Tooltip {...chartTooltip} formatter={(value) => fmtBs(value, state.profile.currency)} /><Bar dataKey="anterior" fill="rgb(var(--chart-muted))" name="Mes anterior" radius={[4, 4, 0, 0]} /><Bar dataKey="actual" fill="rgb(var(--teal))" name="Este mes" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer><div className="flex justify-center gap-4 text-xs text-ink-soft mb-2"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[rgb(var(--chart-muted))]" />Mes anterior</span><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-teal" />Este mes</span></div><dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">{comparisonData.map((item) => <div key={item.name}><dt className="text-ink-soft">{item.name}</dt><dd className="font-medium tabular-nums text-ink">{fmtBs(item.actual, state.profile.currency)}</dd><dd className="text-ink-soft tabular-nums">antes {fmtBs(item.anterior, state.profile.currency)}</dd></div>)}</dl></>}</Card>
+      <Card title="Tendencias por categoría"><div className="flex flex-col">{trends.length ? trends.map((item) => <div key={item.categoryId} className="grid sm:grid-cols-[1fr_auto] gap-2 py-2 border-b border-dotted border-line last:border-none text-sm"><span>{item.name}</span><span className={item.change == null || Math.abs(item.change) < 0.005 ? "text-ink-soft" : item.change > 0 ? "text-brick" : "text-teal"}>{trendText(item.change)} · {fmtBs(item.previous, state.profile.currency)} → {fmtBs(item.current, state.profile.currency)}</span></div>) : <Empty text="Aún no hay dos periodos equivalentes con muestras suficientes." />}</div></Card>
     </div>
 
     <div className="grid lg:grid-cols-2 gap-5">
@@ -45,7 +52,6 @@ export default function Analisis() {
       <div className="flex flex-col gap-5"><ProjectionCard title="Cómo terminarías el mes" projection={readiness.monthEndProjection} state={state} onSetup={() => setSetup("projection")} /><ProjectionCard title="En los próximos 30 días" projection={readiness.rollingProjection} state={state} onSetup={() => setSetup("projection")} /></div>
     </div>
 
-    <Card title="Tendencias por categoría"><div className="flex flex-col">{trends.length ? trends.map((item) => <div key={item.categoryId} className="grid sm:grid-cols-[1fr_auto] gap-2 py-2 border-b border-dotted border-line last:border-none text-sm"><span>{item.name}</span><span className={item.change == null || Math.abs(item.change) < 0.005 ? "text-ink-soft" : item.change > 0 ? "text-brick" : "text-teal"}>{trendText(item.change)} · {fmtBs(item.previous, state.profile.currency)} → {fmtBs(item.current, state.profile.currency)}</span></div>) : <Empty text="Aún no hay dos periodos equivalentes con muestras suficientes." />}</div></Card>
     <Card title="Observaciones">{insights.length ? <div className="flex flex-col gap-4">{insights.map((item) => <InsightCard key={item.id} insight={item} />)}</div> : <Empty text="Registra movimientos reales para recibir observaciones basadas en tus datos." />}</Card>
     <SectionGuide section="analysis" autoOpen={!setup} />
     <Modal open={setup === "health"} onClose={closeSetup} title="Configurar salud financiera"><FinancialHealthSetupForm onSuccess={closeSetup} /></Modal>

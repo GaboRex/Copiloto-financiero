@@ -22,6 +22,9 @@
   --line: 211 204 182;
   --line-strong: 140 132 108;
   --chart-muted: 211 204 182;
+  /* Entradas y salidas en gráficos: par validado para daltonismo y contraste. */
+  --chart-in: 0 133 107;
+  --chart-out: 184 116 26;
   --shadow-card: 0 1px 2px rgba(34, 48, 44, 0.06), 0 6px 16px rgba(34, 48, 44, 0.10);
 }
 
@@ -44,6 +47,8 @@
   --line: 45 59 55;
   --line-strong: 104 119 112;
   --chart-muted: 82 101 95;
+  --chart-in: 31 168 150;
+  --chart-out: 201 138 43;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 

@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { financeReducer } from "../src/context/financeReducer.js";
+import { buildEmptyState } from "../src/data/mockData.js";
+import { localDateString } from "../src/services/financial/format.js";
+import { getExpectedMonth, getIncomeStatement, getInflowsOutflows, getPeriodRange } from "../src/services/financial/reports.js";
+
+const NOW = new Date(2026, 11, 22, 15);
+const run = (state, ...actions) => actions.reduce(financeReducer, state);
+const move = (id, type, amount, date, category, extra = {}) => ({ type: "ADD_TRANSACTION", payload: { id, type, amount, date, category, accountId: "banco", description: id, ...extra } });
+const recurring = (kind, id, amount, dayOfMonth, category) => ({ type: "ADD_RECURRING_ITEM", payload: { kind, id, name: id, amount, dayOfMonth, category, frequency: "mensual", active: true } });
+const base = () => run(buildEmptyState(), { type: "CREATE_ACCOUNT", payload: { id: "banco", name: "Banco", type: "ahorro", balance: 1000, createdAt: "2026-10-01T12:00:00Z" } });
+const span = (...args) => { const range = getPeriodRange(...args); return [localDateString(range.start), localDateString(range.end)]; };
+
+test("los periodos siguen el calendario y retroceden cruzando el año", () => {
+  assert.deepEqual(span("dia", 0, NOW), ["2026-12-22", "2026-12-22"]);
+  assert.deepEqual(span("semana", 0, NOW), ["2026-12-21", "2026-12-27"]);
+  assert.deepEqual(span("semana", 0, new Date(2026, 11, 27)), ["2026-12-21", "2026-12-27"], "el domingo cierra la semana");
+  assert.deepEqual(span("mes", -10, NOW), ["2026-02-01", "2026-02-28"]);
+  assert.deepEqual(span("trimestre", -4, NOW), ["2025-10-01", "2025-12-31"]);
+  assert.deepEqual(span("semestre", -1, NOW), ["2026-01-01", "2026-06-30"]);
+  assert.deepEqual(span("anio", -1, NOW), ["2025-01-01", "2025-12-31"]);
+});
+
+test("entradas y salidas agrupa por categoría sin contar el saldo inicial", () => {
+  const state = run(base(), move("sueldo", "ingreso", 4000, "2026-12-01", "salario"), move("a", "gasto", 100, "2026-12-02", "alimentacion"), move("b", "gasto", 50.5, "2026-12-22", "alimentacion"), move("c", "gasto", 30, "2026-11-30", "transporte"));
+  const { start, end } = getPeriodRange("mes", 0, NOW);
+  const month = getInflowsOutflows(state, start, end);
+  assert.deepEqual([month.ingresos, month.gastos, month.resultado], [4000, 150.5, 3849.5]);
+  assert.deepEqual(month.gastosPorCategoria.map((item) => [item.categoryId, item.amount]), [["alimentacion", 150.5]]);
+  assert.equal(getInflowsOutflows(state, NOW, NOW).gastos, 50.5);
+});
+
+test("el estado de resultados cuadra por mes, día y año", () => {
+  const state = run(base(), move("s1", "ingreso", 4000, "2026-11-01", "salario"), move("s2", "ingreso", 4000, "2026-12-01", "salario"), move("a", "gasto", 5000, "2026-12-02", "alimentacion"), move("viejo", "gasto", 70, "2025-12-31", "transporte"));
+  const months = getIncomeStatement(state, "mes", 0, NOW);
+  assert.equal(months.columns.length, 12);
+  assert.deepEqual(months.resultado.values.slice(9), [0, 4000, -1000]);
+  assert.equal(months.resultado.total, 3000);
+  assert.deepEqual(months.gastos.rows.map((row) => row.categoryId), ["alimentacion"], "no mezcla otros años");
+  const days = getIncomeStatement(state, "dia", 0, NOW);
+  assert.equal(days.columns.length, 31);
+  assert.equal(days.gastos.values[1], 5000);
+  const years = getIncomeStatement(state, "anio", 0, NOW);
+  assert.deepEqual(years.columns.map((column) => column.key), ["2022", "2023", "2024", "2025", "2026"]);
+  assert.deepEqual(years.gastos.values.slice(3), [70, 5000]);
+  assert.equal(getIncomeStatement(buildEmptyState(), "mes", 0, NOW).hasData, false);
+});
+
+test("lo esperado resta lo pendiente, también lo vencido, y no repite lo ya registrado", () => {
+  const plan = run(base(), recurring("gasto", "alquiler", 300, 5, "vivienda"), recurring("gasto", "internet", 100, 28, "servicios"), recurring("ingreso", "sueldo", 2000, 30, "salario"));
+  const month = getExpectedMonth(plan, NOW);
+  assert.deepEqual([month.balance, month.pendingIncome, month.pendingPayments, month.free], [1000, 2000, 400, 2600]);
+  assert.deepEqual(month.payments.map((item) => [item.name, Boolean(item.overdue)]), [["alquiler", true], ["internet", false]]);
+  const paid = getExpectedMonth(run(plan, move("alquiler", "gasto", 300, "2026-12-05", "vivienda"), move("sueldo", "ingreso", 2000, "2026-12-20", "salario")), NOW);
+  assert.deepEqual([paid.balance, paid.pendingIncome, paid.pendingPayments, paid.free], [2700, 0, 100, 2600]);
+});
+
+test("del ingreso estimado solo falta lo que no se cobró", () => {
+  const state = run(base(), { type: "SET_PROJECTION_SETTINGS", payload: { expectedMonthlyIncome: 4000 } }, move("s", "ingreso", 3000, "2026-12-10", "salario"));
+  assert.equal(getExpectedMonth(state, NOW).pendingIncome, 1000);
+});

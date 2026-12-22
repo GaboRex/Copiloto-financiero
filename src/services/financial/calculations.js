@@ -231,6 +231,30 @@ export function getUpcomingCommitments(state, days = 30, referenceDate = new Dat
   return items.sort((a, b) => a.date - b.date);
 }
 
+// Ingresos por cobrar entre dos fechas: los recurrentes o, si no hay, el ingreso mensual
+// estimado al configurar la proyección.
+export function getExpectedIncomes(state, start, end) {
+  const items = [];
+  const stateTransactions = state.transactions || [];
+  const incomes = (state.recurringIncomes || []).filter((item) => item.active !== false && amount(item.amount) > 0);
+  const settings = state.financialSettings?.projection || {};
+  if (incomes.length) {
+    incomes.forEach((income) => addMonthlyOccurrences(items, { ...income, kind: "ingreso", stateTransactions }, "ingreso", start, end));
+  } else if (amount(settings.expectedMonthlyIncome) > 0) {
+    addMonthlyOccurrences(items, {
+      id: "expected-income",
+      name: "Ingreso esperado",
+      amount: settings.expectedMonthlyIncome,
+      nextDate: settings.nextIncomeDate,
+      dayOfMonth: settings.nextIncomeDate ? null : endOfMonth(start).getDate(),
+      frequency: settings.incomeFrequency || "mensual",
+      kind: "ingreso",
+      stateTransactions,
+    }, "ingreso", start, end);
+  }
+  return items.sort((a, b) => a.date - b.date);
+}
+
 export function calculateAvailableMoney(state, referenceDate = new Date()) {
   const totalBalance = getSpendableBalance(state);
   const commitments = getUpcomingCommitments(state, 30, referenceDate);
@@ -268,25 +292,13 @@ export function projectCashFlow(state, { mode = "rolling_30", days = 30, referen
 
   const incomes = (state.recurringIncomes || []).filter((item) => item.active !== false && amount(item.amount) > 0);
   if (incomes.length) {
-    incomes.forEach((income) => {
-      if (!income.nextDate && !income.dayOfMonth) confidenceIssues.push(`fecha de cobro de ${income.name}`);
-      addMonthlyOccurrences(events, { ...income, kind: "ingreso", stateTransactions: state.transactions || [] }, "ingreso", range.start, range.end);
-    });
+    incomes.filter((income) => !income.nextDate && !income.dayOfMonth).forEach((income) => confidenceIssues.push(`fecha de cobro de ${income.name}`));
   } else if (amount(settings.expectedMonthlyIncome) > 0) {
     if (!settings.nextIncomeDate) confidenceIssues.push("próxima fecha de cobro");
-    addMonthlyOccurrences(events, {
-      id: "expected-income",
-      name: "Ingreso esperado",
-      amount: settings.expectedMonthlyIncome,
-      nextDate: settings.nextIncomeDate,
-      dayOfMonth: settings.nextIncomeDate ? null : endOfMonth(range.start).getDate(),
-      frequency: settings.incomeFrequency || "mensual",
-      kind: "ingreso",
-      stateTransactions: state.transactions || [],
-    }, "ingreso", range.start, range.end);
   } else {
     missing.push("un ingreso recurrente o esperado");
   }
+  events.push(...getExpectedIncomes(state, range.start, range.end));
 
   const rawVariable = settings.expectedVariableExpenses;
   const hasVariable = rawVariable !== null && rawVariable !== undefined && rawVariable !== "" && Number.isFinite(Number(rawVariable));

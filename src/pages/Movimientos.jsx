@@ -21,7 +21,7 @@ export default function Movimientos() {
   const [viewingTransfer, setViewingTransfer] = useState(null);
   const [movementType, setMovementType] = useState(params.get("nuevo") === "ingreso" ? "ingreso" : "gasto");
   const [editing, setEditing] = useState(null);
-  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(params.get("nuevo") === "recurrente");
   const [filtroCategoria, setFiltroCategoria] = useState("todas");
   const [filtroCuenta, setFiltroCuenta] = useState("todas");
   const [busqueda, setBusqueda] = useState("");
@@ -29,7 +29,7 @@ export default function Movimientos() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = Number(filtroCategoria !== "todas") + Number(filtroCuenta !== "todas") + Number(orden !== "reciente");
   // Al cerrar, quitamos ?nuevo= para que recargar la página no vuelva a abrir el formulario.
-  function cerrarNuevo() { setModalOpen(false); setTransferOpen(false); if (params.get("nuevo")) setParams({}, { replace: true }); }
+  function cerrarNuevo() { setModalOpen(false); setTransferOpen(false); setRecurringOpen(false); if (params.get("nuevo")) setParams({}, { replace: true }); }
   const accountName = (id) => state.accounts.find((account) => account.id === id)?.name || "Cuenta eliminada";
   function eliminarTraspaso(item) {
     if (!window.confirm(`¿Eliminar el traspaso de ${fmtBs(item.amount, state.profile.currency)} de ${accountName(item.fromAccountId)} a ${accountName(item.toAccountId)}? Los saldos de ambas cuentas se revertirán.`)) return false;
@@ -89,7 +89,7 @@ export default function Movimientos() {
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Editar ${editing?.description || "movimiento"}`}><TransactionForm key={editing?.id} transaction={editing} onSuccess={() => setEditing(null)} />{editing ? <div className="mt-3 border-t border-line pt-3"><Button variant="ghost" className="w-full text-brick hover:text-brick" onClick={() => { if (eliminar(editing)) setEditing(null); }}><Trash2 size={16} aria-hidden="true" />Eliminar movimiento</Button></div> : null}</Modal>
       <Modal open={transferOpen} onClose={cerrarNuevo} title="Traspaso entre cuentas"><TransferForm onSuccess={cerrarNuevo} /></Modal>
       <Modal open={Boolean(viewingTransfer)} onClose={() => setViewingTransfer(null)} title="Traspaso">{viewingTransfer ? <TransferDetail item={viewingTransfer} currency={state.profile.currency} fromName={accountName(viewingTransfer.fromAccountId)} toName={accountName(viewingTransfer.toAccountId)} onDelete={() => { if (eliminarTraspaso(viewingTransfer)) setViewingTransfer(null); }} /> : null}</Modal>
-      <Modal open={recurringOpen} onClose={() => setRecurringOpen(false)} title="Ingresos y gastos recurrentes"><RecurringManager /></Modal>
+      <Modal open={recurringOpen} onClose={cerrarNuevo} title="Ingresos y gastos recurrentes"><RecurringManager /></Modal>
       <SectionGuide section="movements" />
     </div>
   );
