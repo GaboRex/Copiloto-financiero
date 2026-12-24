@@ -21,11 +21,15 @@ function initialForm(account) {
   };
 }
 
+function newRequestId() {
+  return globalThis.crypto?.randomUUID?.() || `account-${Date.now()}-${Math.random()}`;
+}
+
 export function AccountForm({ account = null, onSuccess, submitLabel }) {
   const state = useFinanceState();
   const dispatch = useFinanceDispatch();
   const [form, setForm] = useState(() => initialForm(account));
-  const requestId = useRef(globalThis.crypto?.randomUUID?.() || `account-${Date.now()}-${Math.random()}`);
+  const requestId = useRef(newRequestId());
   const isEditing = Boolean(account);
   const isCard = form.type === "tarjeta_credito";
   const isSavings = isSavingsAccount(form);
@@ -61,6 +65,8 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
     } else {
       dispatch({ type: "CREATE_ACCOUNT", payload: { ...payload, requestId: requestId.current } });
       setForm(EMPTY_ACCOUNT);
+      // En la configuración inicial el formulario sigue abierto: la próxima cuenta es otra solicitud.
+      requestId.current = newRequestId();
     }
     onSuccess?.();
   }

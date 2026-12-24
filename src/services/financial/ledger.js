@@ -24,6 +24,12 @@ export function isSavingsAccount(account) {
   return account?.type === SAVINGS_ACCOUNT_TYPE;
 }
 
+// Movimientos que impiden borrar una cuenta. Los traspasos cuentan aunque sean generados:
+// borrar la cuenta dejaría huérfano el tramo de la otra cuenta.
+export function getBlockingMovements(transactions, accountId) {
+  return (transactions || []).filter((transaction) => transaction.accountId === accountId && (!transaction.generated || transaction.type === "transferencia"));
+}
+
 // Cuentas de uso diario: admiten ingresos, gastos y ajustes de saldo.
 export function isSpendingAccount(account) {
   return isAssetAccount(account) && !isSavingsAccount(account);

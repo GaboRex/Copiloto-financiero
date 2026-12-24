@@ -7,7 +7,7 @@ import { SectionGuide } from "../components/SectionGuide.jsx";
 import { Button, Card, Modal } from "../components/ui/primitives.jsx";
 import { getCreditCardDebt, getSavingsBalance, getTotalBalance } from "../services/financial/calculations.js";
 import { fmtBs, isSameMonth } from "../services/financial/format.js";
-import { isOperatingTransaction, isSavingsAccount } from "../services/financial/ledger.js";
+import { getBlockingMovements, isOperatingTransaction, isSavingsAccount } from "../services/financial/ledger.js";
 
 export default function Cuentas() {
   const state = useFinanceState();
@@ -25,9 +25,7 @@ export default function Cuentas() {
   });
 
   function deleteAccount(account) {
-    const linked = state.transactions.filter((transaction) => transaction.accountId === account.id);
-    // Los traspasos cuentan: borrar la cuenta dejaría huérfano el tramo de la otra cuenta.
-    const userMovements = linked.filter((transaction) => !transaction.generated || transaction.type === "transferencia");
+    const userMovements = getBlockingMovements(state.transactions, account.id);
     if (userMovements.length) {
       setNotice(`No se eliminó “${account.name}” porque tiene ${userMovements.length} ${userMovements.length === 1 ? "movimiento" : "movimientos"}. Reasigna o elimina esos movimientos primero.`);
       return;
