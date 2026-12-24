@@ -4,7 +4,7 @@
   "description": "Organiza tu dinero y decide con tus números.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F3F0E4",
+  "background_color": "#1F5C56",
   "theme_color": "#1F5C56",
   "lang": "es",
   "icons": [

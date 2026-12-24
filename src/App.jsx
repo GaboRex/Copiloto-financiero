@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { useFinanceMeta, useFinanceState } from "./context/FinanceContext.jsx";
 import { useAuth } from "./auth/AuthContext.jsx";
@@ -24,9 +24,16 @@ const AuthCallback = lazy(() => import("./pages/AuthCallback.jsx"));
 const Privacidad = lazy(() => import("./pages/Privacidad.jsx"));
 const PresupuestoCompartido = lazy(() => import("./pages/PresupuestoCompartido.jsx"));
 
+// Avisa a la pantalla de lanzamiento (index.html) que ya hay contenido que mostrar.
+// Dentro de Suspense, el efecto espera a que la página termine de descargarse.
+function LaunchReady() {
+  useEffect(() => { window.launchReady?.(); }, []);
+  return null;
+}
+
 export default function App() {
   return <Suspense fallback={<LoadingScreen />}><Routes>
-    <Route path="/login" element={<Login />} />
+    <Route path="/login" element={<><Login /><LaunchReady /></>} />
     <Route path="/auth/callback" element={<AuthCallback />} />
     <Route path="/privacidad" element={<Privacidad />} />
     <Route path="/p/:token" element={<PresupuestoCompartido />} />
@@ -48,7 +55,7 @@ function ProtectedApplication() {
   // No usa rutas propias a propósito, para no interferir con la navegación
   // normal de la app ni con enlaces que alguien pudiera tener guardados.
   if (!state.profile.onboardingCompleted) {
-    return <><OnboardingFlow /><DataStatus /><LocalMigrationPrompt /></>;
+    return <><OnboardingFlow /><DataStatus /><LocalMigrationPrompt /><LaunchReady /></>;
   }
 
   return (<>
@@ -70,5 +77,6 @@ function ProtectedApplication() {
     </Routes>
     <DataStatus />
     <LocalMigrationPrompt />
+    <LaunchReady />
   </>);
 }

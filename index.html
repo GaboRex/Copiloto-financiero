@@ -25,8 +25,107 @@
         } catch (e) {}
       })();
     </script>
+    <style>
+      /* Pantalla de lanzamiento. Vive aquí (y no en React) para verse antes de que cargue la app. */
+      #launch { display: none; }
+      .launching #launch {
+        position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden;
+        background: #1F5C56; color: #F7F4EA; text-align: center; cursor: pointer;
+        -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+        clip-path: inset(0 0 0 0 round 0 0 0 0); transition: clip-path 480ms cubic-bezier(0.77, 0, 0.175, 1);
+      }
+      .launching.launch-out #launch { clip-path: inset(0 0 100% 0 round 0 0 40px 40px); pointer-events: none; }
+      .launch-line { position: absolute; left: 0; bottom: 0; width: 100%; height: 46%; animation: launch-draw 1000ms cubic-bezier(0.77, 0, 0.175, 1) backwards; }
+      .launch-center { position: relative; padding: 0 24px 6vh; }
+      .launch-bot { display: block; margin: 0 auto; width: clamp(140px, 22vh, 190px); height: auto; animation: launch-rise 600ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+      .launch-arm { transform-box: view-box; transform-origin: 108px 112px; animation: launch-wave 800ms cubic-bezier(0.77, 0, 0.175, 1) 420ms backwards; }
+      .launch-halo { transform-box: fill-box; transform-origin: center; animation: launch-halo 1400ms cubic-bezier(0.23, 1, 0.32, 1) 420ms infinite backwards; }
+      .launch-name { margin: 18px 0 0; font: 600 clamp(32px, 9vw, 44px)/1.05 Lora, Georgia, serif; animation: launch-rise 500ms cubic-bezier(0.23, 1, 0.32, 1) 120ms backwards; }
+      .launch-name span { display: block; color: #8FE0D0; }
+      .launch-tag { margin: 12px 0 0; font: 400 15px/1.4 'IBM Plex Sans', system-ui, sans-serif; opacity: 0.85; animation: launch-tag 500ms cubic-bezier(0.23, 1, 0.32, 1) 200ms backwards; }
+      @keyframes launch-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+      @keyframes launch-rise { from { opacity: 0; transform: translateY(20px) scale(0.96); } to { opacity: 1; transform: none; } }
+      @keyframes launch-tag { from { opacity: 0; transform: translateY(12px); } }
+      @keyframes launch-wave { 0%, 100% { transform: rotate(0deg); } 30%, 75% { transform: rotate(-16deg); } 52% { transform: rotate(10deg); } }
+      @keyframes launch-halo { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(2.4); opacity: 0; } }
+      @keyframes launch-fade { from { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .launch-bot, .launch-name, .launch-line { animation: launch-fade 200ms ease backwards !important; }
+        .launch-tag, .launch-arm, .launch-halo { animation: none !important; }
+        .launching #launch { transition: opacity 200ms ease !important; }
+        .launching.launch-out #launch { clip-path: none; opacity: 0; }
+      }
+    </style>
+    <script>
+      // Una vez por sesión (no al recargar) y solo en la app: quien abre un presupuesto
+      // compartido o vuelve de iniciar sesión va directo. Se cierra cuando la app avisa que
+      // está lista (launchReady), al tocar la pantalla o, pase lo que pase, a los 4 s.
+      (function () {
+        var MIN_MS = 1300, MAX_MS = 4000, EXIT_MS = 520;
+        var root = document.documentElement;
+        window.launchReady = function () {};
+        try {
+          if (/^\/(p|auth|privacidad)(\/|$)/.test(location.pathname) || sessionStorage.getItem("copiloto-financiero:launch")) return;
+          sessionStorage.setItem("copiloto-financiero:launch", "1");
+        } catch (e) { return; }
+        var start = performance.now(), closed = false;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        root.classList.add("launching");
+        meta.setAttribute("content", "#1F5C56");
+        function close() {
+          if (closed) return;
+          closed = true;
+          root.classList.add("launch-out");
+          meta.setAttribute("content", root.classList.contains("dark") ? "#121A18" : "#F3F0E4");
+          setTimeout(function () {
+            root.classList.remove("launching", "launch-out");
+            var node = document.getElementById("launch");
+            if (node) node.remove();
+          }, EXIT_MS);
+        }
+        window.launchReady = function () { setTimeout(close, Math.max(0, MIN_MS - (performance.now() - start))); };
+        setTimeout(close, MAX_MS);
+        document.addEventListener("click", function (event) {
+          if (event.target.closest && event.target.closest("#launch")) close();
+        });
+      })();
+    </script>
   </head>
   <body>
+    <div id="launch" aria-hidden="true">
+      <svg class="launch-line" viewBox="0 0 1200 400" preserveAspectRatio="none">
+        <path d="M0 360 L170 300 L330 325 L520 215 L690 245 L880 120 L1010 150 L1200 20 V400 H0 Z" fill="#8FE0D0" opacity="0.08" />
+        <path d="M0 360 L170 300 L330 325 L520 215 L690 245 L880 120 L1010 150 L1200 20" fill="none" stroke="#8FE0D0" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="0.45" />
+      </svg>
+      <div class="launch-center">
+        <!-- Misma mascota que src/components/brand/CopilotBot.jsx (contenta). -->
+        <svg class="launch-bot" viewBox="0 0 160 160" width="170" height="170">
+          <line x1="80" y1="30" x2="80" y2="15" stroke="#F3F0E4" stroke-width="4" stroke-linecap="round" />
+          <circle class="launch-halo" cx="80" cy="12" r="5" fill="#E9B65C" opacity="0" />
+          <circle cx="80" cy="12" r="5.5" fill="#E9B65C" />
+          <rect x="28" y="52" width="10" height="20" rx="5" fill="#C1892E" />
+          <rect x="122" y="52" width="10" height="20" rx="5" fill="#C1892E" />
+          <rect x="35" y="29" width="90" height="66" rx="24" fill="#F3F0E4" />
+          <rect x="46" y="41" width="68" height="42" rx="15" fill="#22302C" />
+          <g stroke="#8FE0D0" fill="none" stroke-linecap="round">
+            <path d="M60 64 q6 -8 12 0 M88 64 q6 -8 12 0" stroke-width="4" />
+            <path d="M70 72 q10 8 20 0" stroke-width="3" />
+          </g>
+          <g fill="#E9B65C" opacity="0.5"><circle cx="54" cy="76" r="3.5" /><circle cx="106" cy="76" r="3.5" /></g>
+          <rect x="72" y="93" width="16" height="9" rx="3" fill="#D3CCB6" />
+          <rect x="50" y="100" width="60" height="48" rx="18" fill="#F3F0E4" />
+          <circle cx="80" cy="124" r="13" fill="#1F5C56" />
+          <path d="M72 129 L77 124 L81 127 L88 119 M84 119 H88 V123" fill="none" stroke="#8FE0D0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M52 112 Q40 122 42 136" stroke="#F3F0E4" stroke-width="9" fill="none" stroke-linecap="round" />
+          <g class="launch-arm">
+            <path d="M108 112 Q122 104 126 88" stroke="#F3F0E4" stroke-width="9" fill="none" stroke-linecap="round" />
+            <circle cx="127" cy="84" r="7" fill="#F3F0E4" />
+          </g>
+        </svg>
+        <p class="launch-name">Copiloto<span>Financiero</span></p>
+        <p class="launch-tag">Decide con tus números</p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

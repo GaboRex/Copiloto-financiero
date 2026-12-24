@@ -25,6 +25,8 @@ export function applyTheme(preference = readThemePreference()) {
   if (typeof document === "undefined") return;
   const resolved = resolveTheme(preference);
   document.documentElement.classList.toggle("dark", resolved === "dark");
+  // Durante el lanzamiento la barra del sistema es verde; index.html la restaura al cerrar.
+  if (document.documentElement.classList.contains("launching")) return;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[resolved]);
 }
 
