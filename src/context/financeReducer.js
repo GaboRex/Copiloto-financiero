@@ -1,5 +1,6 @@
 // Reducer financiero puro: no depende de React ni del almacenamiento, por lo que
 // se puede probar en Node y reutilizar al reintentar guardados tras un conflicto.
+import { sanitizeHiddenAnalysisCards } from "../services/financial/analysisCards.js";
 import { getLinkableAccounts, getSavingsPlans } from "../services/financial/goals.js";
 import { buildStatementTransactions } from "../services/import/statementReview.js";
 import { buildEmptyState, buildDemoState } from "../data/mockData.js";
@@ -69,6 +70,7 @@ export function financeReducer(state, action) {
       return {
         ...demo,
         profile: state.profile,
+        hiddenAnalysisCards: state.hiddenAnalysisCards || [],
         demoBackup,
       };
     }
@@ -161,6 +163,13 @@ export function financeReducer(state, action) {
         ...state,
         sectionGuidesSeen: { ...state.sectionGuidesSeen, [action.payload]: true },
       };
+
+    // Tarjetas de Análisis ocultas: recibe la lista completa elegida.
+    case "SET_HIDDEN_ANALYSIS_CARDS": {
+      const hiddenAnalysisCards = sanitizeHiddenAnalysisCards(action.payload);
+      if (hiddenAnalysisCards.join() === (state.hiddenAnalysisCards || []).join()) return state;
+      return { ...state, hiddenAnalysisCards };
+    }
 
     // Borra los datos financieros (cuentas, movimientos, deudas, objetivos)
     // pero conserva el perfil ya configurado por el usuario.
