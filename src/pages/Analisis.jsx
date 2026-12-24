@@ -15,7 +15,7 @@ import { getFinancialDataReadiness } from "../services/financial/readiness.js";
 import { generateInsights } from "../services/financial/insights.js";
 import { fmtBs, fmtPct, fmtRango } from "../services/financial/format.js";
 
-const HEALTH_LABELS = { flujoCaja: "Lo que te sobra al mes", reserva: "Ahorro para emergencias", endeudamiento: "Peso de tus deudas", planificacion: "Planificación" };
+const HEALTH_LABELS = { flujoCaja: "Lo que te sobra al mes", reserva: "Ahorro de respaldo", endeudamiento: "Peso de tus deudas", planificacion: "Planificación" };
 const scoreTone = (score) => (score >= 70 ? "text-teal" : score >= 40 ? "text-ochre-ink" : "text-brick");
 const trendText = (change) => (change == null ? "Sin datos del mes anterior" : Math.abs(change) < 0.005 ? "Sin cambios" : `${change > 0 ? "↑" : "↓"} ${fmtPct(Math.abs(change))}`);
 

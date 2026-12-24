@@ -1,5 +1,6 @@
-import { calculateAvailableMoney, getDataQuality, getEmergencyFundStatus, getTotalDebtBalance, projectCashFlow } from "./calculations.js";
+import { calculateAvailableMoney, getDataQuality, getReserve, getReserveStatus, getTotalDebtBalance, projectCashFlow } from "./calculations.js";
 import { isSpendingAccount } from "./ledger.js";
+import { getSavingsPlans } from "./goals.js";
 
 function round(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
@@ -10,15 +11,16 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
   if (!(price > 0)) return { verdict: "incomplete", label: "Indica un monto válido", explanation: "Escribe un precio mayor a cero.", missing: ["precio de la compra"] };
 
   const cash = calculateAvailableMoney(state, referenceDate);
-  const emergency = getEmergencyFundStatus(state, referenceDate);
+  const reserve = getReserveStatus(state, referenceDate);
+  const { apart, noted } = getReserve(state);
   const projection = projectCashFlow(state, { mode: "rolling_30", referenceDate });
   const dataQuality = getDataQuality(state, referenceDate);
   const settings = state.financialSettings || {};
   const incompleteCards = (state.accounts || []).filter((account) => account.type === "tarjeta_credito" && Number(account.balance) < 0 && (!(Number(account.minimumPayment) > 0) || !account.paymentDay));
   const missing = [];
   if (!(state.accounts || []).some(isSpendingAccount)) missing.push("una cuenta de activo");
-  if (!settings.essentialExpensesConfigured || !(emergency.essentialMonthly > 0)) missing.push("gastos esenciales");
-  if (!state.emergencyFund?.configured) missing.push("objetivo y monto del fondo de emergencia");
+  if (!settings.essentialExpensesConfigured || !(reserve.essentialMonthly > 0)) missing.push("gastos esenciales");
+  if (!state.emergencyFund?.configured) missing.push("cuántos meses de gastos quieres tener ahorrados");
   if (!(settings.debtStatus === "none" || settings.debtStatus === "has_debt")) missing.push("situación de deudas");
   if (incompleteCards.length) missing.push(`pago mínimo y fecha de ${incompleteCards.map((account) => account.name).join(", ")}`);
   if (!projection.available) missing.push(...projection.missing);
@@ -26,12 +28,13 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
 
   const availableAfter = round(cash.available - price);
   const assetsAfter = round(cash.totalBalance - price);
-  const reserveAfter = Math.max(0, Math.min(Number(state.emergencyFund?.current) || 0, availableAfter));
-  const reserveTarget = emergency.target;
-  const reserveMonthsAfter = emergency.essentialMonthly > 0 ? reserveAfter / emergency.essentialMonthly : null;
+  // La compra no toca las cuentas de Ahorros; lo anotado a mano está en el dinero de uso diario.
+  const reserveAfter = round(apart + Math.max(0, Math.min(noted, availableAfter)));
+  const reserveTarget = reserve.target;
+  const reserveMonthsAfter = reserve.essentialMonthly > 0 ? reserveAfter / reserve.essentialMonthly : null;
   const commitmentsCovered = availableAfter >= 0;
   const projectedAfter = projection.available ? round(projection.end - price) : null;
-  const activeGoal = (state.goals || []).find((goal) => Number(goal.current) < Number(goal.target) && Number(goal.monthlyContribution) > 0);
+  const activeGoal = getSavingsPlans(state).find((goal) => Number(goal.current) < Number(goal.target) && Number(goal.monthlyContribution) > 0);
   const goalDelayed = activeGoal && reserveAfter < reserveTarget ? activeGoal.name : null;
   const common = {
     price,
@@ -41,7 +44,7 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
     assetsAfter,
     commitments: cash.committed,
     commitmentsCovered,
-    reserveBefore: Number(state.emergencyFund?.current) || 0,
+    reserveBefore: reserve.current,
     reserveAfter,
     reserveTarget,
     reserveMonthsAfter,
@@ -49,7 +52,7 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
     projectedAfter,
     debtBalance: getTotalDebtBalance(state),
     dataQuality: dataQuality.level,
-    assumptions: ["Compromisos de los próximos 30 días", "Aportes mensuales a metas activas", "Fondo de emergencia configurado"],
+    assumptions: ["Compromisos de los próximos 30 días", "Aportes mensuales a tus planes de ahorro", "Tus ahorros como respaldo"],
     missing: [...new Set(missing)],
   };
 

@@ -1,7 +1,7 @@
 import { calculateAvailableMoney, calculateFinancialHealth, getCategoryTrends, getMonthlyComparison, projectCashFlow, summarizePeriod } from "./calculations.js";
 import { startOfMonth } from "./format.js";
 import { evaluatePurchase } from "./purchaseAdvisor.js";
-import { estimateGoalCompletion } from "./goals.js";
+import { estimateGoalCompletion, getMonthlyNeeded, getSavingsPlans, goalProgress } from "./goals.js";
 import { fmtBs, fmtPct } from "./format.js";
 import { getMonthPace } from "./pace.js";
 
@@ -38,7 +38,7 @@ export function answerQuestion(state, question, referenceDate = new Date()) {
   const cash = calculateAvailableMoney(state, referenceDate);
   const health = calculateFinancialHealth(state, referenceDate);
   const current = summarizePeriod(state, startOfMonth(referenceDate), referenceDate);
-  const requestedGoal = (state.goals || []).find((goal) => q.includes(String(goal.name || "").toLowerCase()));
+  const requestedGoal = getSavingsPlans(state).find((goal) => q.includes(String(goal.name || "").toLowerCase()));
 
   if (includesAny(q, ["puedo comprar", "puedo permitirme"]) || (q.includes("comprar") && /\d/.test(q))) {
     const purchaseAmount = extractAmount(q);
@@ -83,11 +83,14 @@ export function answerQuestion(state, question, referenceDate = new Date()) {
     return `Del ${projection.startDate} al ${projection.endDate} (${projection.days} días), el saldo pasaría de ${fmtBs(projection.start, currency)} a ${fmtBs(projection.end, currency)}. Sumé ${fmtBs(projection.expectedIncome, currency)} de ingresos y resté ${fmtBs(projection.commitments + projection.expectedVariableExpenses, currency)}. Confianza: ${projection.confidence}.`;
   }
 
-  if (q.includes("objetivo") || q.includes("meta") || requestedGoal) {
-    const goal = requestedGoal || (state.goals || [])[0];
-    if (!goal) return "Entendí que preguntas por un objetivo. Crea uno en Planes e indica monto y aporte mensual.";
+  if (includesAny(q, ["objetivo", "meta", "plan de ahorro", "planes de ahorro"]) || requestedGoal) {
+    const goal = requestedGoal || getSavingsPlans(state)[0];
+    if (!goal) return "Entendí que preguntas por un plan de ahorro. Crea uno en Planes e indica cuánto quieres ahorrar y para cuándo.";
+    if (goalProgress(goal).restante === 0) return `Ya alcanzaste “${goal.name}”: tienes ${fmtBs(goal.current, currency)}.`;
+    const needed = getMonthlyNeeded(goal, referenceDate);
+    if (needed && !needed.overdue) return `Para “${goal.name}” llevas ${fmtBs(goal.current, currency)} de ${fmtBs(goal.target, currency)}. Ahorra ${fmtBs(needed.monthly, currency)} al mes para llegar en tu fecha.`;
     const estimate = estimateGoalCompletion(goal);
-    if (estimate.months === null) return `“${goal.name}” no tiene un aporte mensual mayor a cero. Edítalo en Planes para calcular su fecha.`;
+    if (estimate.months === null) return `Para “${goal.name}” llevas ${fmtBs(goal.current, currency)} de ${fmtBs(goal.target, currency)}. Ponle una fecha en Planes para saber cuánto ahorrar al mes.`;
     return `Con ${fmtBs(goal.monthlyContribution, currency)} al mes, alcanzarías “${goal.name}” en ${estimate.months} meses. Para acelerarlo, aumenta el aporte mensual en el simulador de Planes.`;
   }
 

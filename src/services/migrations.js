@@ -44,6 +44,7 @@ export function migrateState(savedState) {
     profile: { ...empty.profile, ...(savedState.profile || {}) },
     accounts,
     transactions,
+    goals: (savedState.goals || []).map((goal) => ({ linkedAccountId: null, ...goal })),
     ...categorySettings(savedState),
     recurringExpenses,
     debts,

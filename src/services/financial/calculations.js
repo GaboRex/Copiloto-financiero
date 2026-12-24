@@ -5,6 +5,7 @@
 import { addDays, addMonths, clamp, daysBetweenInclusive, endOfMonth, fmtBs, localDateString, nextOccurrence, parseDate, startOfMonth } from "./format.js";
 import { getTransactionBalanceDelta, isAssetAccount, isIncomeOrExpense, isOpeningBalance, isOperatingTransaction, isRealUserTransaction, isSavingsAccount, isSpendingAccount } from "./ledger.js";
 import { paysRecurring } from "./recurring.js";
+import { getSavingsPlans } from "./goals.js";
 
 function amount(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
@@ -235,7 +236,16 @@ export function getUpcomingCommitments(state, days = 30, referenceDate = new Dat
   (state.recurringExpenses || []).forEach((item) => addMonthlyOccurrences(items, { ...item, stateTransactions: transactions }, "gasto_recurrente", start, end));
   getManualDebts(state).filter((debt) => amount(debt.balance) > 0).forEach((debt) => addMonthlyOccurrences(items, debt, "deuda", start, end));
   (state.accounts || []).filter((account) => account.type === "tarjeta_credito" && amount(account.balance) < 0).forEach((account) => addMonthlyOccurrences(items, { ...account, id: account.id, name: `Pago mínimo — ${account.name}`, amount: account.minimumPayment }, "tarjeta", start, end));
-  (state.goals || []).filter((goal) => amount(goal.monthlyContribution) > 0 && amount(goal.current) < amount(goal.target)).forEach((goal) => addMonthlyOccurrences(items, { ...goal, dayOfMonth: goal.contributionDay || 28, amount: goal.monthlyContribution, name: `Aporte — ${goal.name}` }, "objetivo", start, end));
+  getSavingsPlans(state).filter((plan) => amount(plan.monthlyContribution) > 0 && plan.current < amount(plan.target)).forEach((plan) => {
+    const contributions = [];
+    addMonthlyOccurrences(contributions, { ...plan, dayOfMonth: plan.contributionDay || 28, amount: plan.monthlyContribution, name: `Aporte — ${plan.name}` }, "objetivo", start, end);
+    // Lo que ya se traspasó este mes a la cuenta del plan no se vuelve a comprometer.
+    const moved = plan.account ? amount(transactions.filter((item) => item.type === "transferencia" && item.accountId === plan.account.id && monthKey(item.date) === monthKey(start)).reduce((sum, item) => sum + getTransactionBalanceDelta(item), 0)) : 0;
+    contributions.forEach((item) => {
+      const pending = monthKey(item.date) === monthKey(start) ? amount(item.amount - Math.max(0, moved)) : item.amount;
+      if (pending > 0) items.push({ ...item, amount: pending, delta: -pending });
+    });
+  });
   return items.sort((a, b) => a.date - b.date);
 }
 
@@ -270,17 +280,22 @@ export function calculateAvailableMoney(state, referenceDate = new Date()) {
   return { totalBalance, committed, available: amount(totalBalance - committed), commitments };
 }
 
-export function getEmergencyFundStatus(state, referenceDate = new Date()) {
+// Dinero ahorrado como respaldo: el de las cuentas de Ahorros (`apart`, no está en el
+// disponible) y lo anotado a mano en planes sin cuenta o en el antiguo fondo (`noted`).
+export function getReserve(state) {
+  const apart = Math.max(0, getSavingsBalance(state));
+  const noted = amount(getSavingsPlans(state).filter((plan) => !plan.account).reduce((sum, plan) => sum + plan.current, 0) + Math.max(0, amount(state.emergencyFund?.current)));
+  return { apart, noted, total: amount(apart + noted) };
+}
+
+export function getReserveStatus(state, referenceDate = new Date()) {
   const configuredIds = state.financialSettings?.essentialCategoryIds || [];
   const essentialIds = configuredIds.length ? configuredIds : (state.categories || []).filter((category) => category.essential).map((category) => category.id);
-  const summaryStart = startOfMonth(referenceDate);
-  const essentialMonthly = amount(getOperationalTransactions(state, summaryStart, endOfMonth(referenceDate))
+  const essentialMonthly = amount(getOperationalTransactions(state, startOfMonth(referenceDate), endOfMonth(referenceDate))
     .filter((transaction) => transaction.type === "gasto" && essentialIds.includes(transaction.category))
     .reduce((sum, transaction) => sum + amount(transaction.amount), 0));
-  const current = Math.max(0, amount(state.emergencyFund?.current));
   const monthsTarget = Math.max(1, Number(state.emergencyFund?.monthsTarget) || 3);
-  const target = amount(essentialMonthly * monthsTarget);
-  return { essentialMonthly, target, progresoPct: target > 0 ? Math.min(1, current / target) : 0, faltante: Math.max(0, amount(target - current)), current, monthsTarget, hasExpenses: essentialMonthly > 0 };
+  return { essentialMonthly, target: amount(essentialMonthly * monthsTarget), current: getReserve(state).total, monthsTarget };
 }
 
 function projectionRange(mode, referenceDate, days) {
@@ -365,7 +380,7 @@ export function getFinancialHealthInputs(state, referenceDate = new Date()) {
   if (!period.hasExpenseData) missing.push("un gasto real del período");
   if (!settings.essentialExpensesConfigured || !essentialIds.length || !(essentialExpenses > 0)) missing.push("gastos esenciales configurados y registrados");
   if (!(Number(settings.savingsTargetValue) > 0)) missing.push("una meta mensual de ahorro");
-  if (!state.emergencyFund?.configured) missing.push("un objetivo de fondo de emergencia");
+  if (!state.emergencyFund?.configured) missing.push("cuántos meses de gastos quieres tener ahorrados");
   if (!(settings.debtStatus === "none" || settings.debtStatus === "has_debt")) missing.push("tu situación de deudas");
   if (settings.debtStatus === "has_debt" && getTotalDebtBalance(state) <= 0) missing.push("los detalles de tus deudas");
   const incompleteCards = (state.accounts || []).filter((account) => account.type === "tarjeta_credito" && amount(account.balance) < 0 && (!(amount(account.minimumPayment) > 0) || !account.paymentDay));
@@ -379,26 +394,27 @@ export function calculateFinancialHealth(state, referenceDate = new Date()) {
   const inputs = getFinancialHealthInputs(state, referenceDate);
   if (inputs.missing.length) return { available: false, score: null, breakdown: null, missing: inputs.missing, confidence: "insuficiente", resumen: "Salud financiera aún no disponible" };
   const { ingresos, gastos } = inputs.period;
-  const goalCommitments = amount((state.goals || []).filter((goal) => amount(goal.current) < amount(goal.target)).reduce((sum, goal) => sum + amount(goal.monthlyContribution), 0));
+  const goalCommitments = amount(getSavingsPlans(state).filter((goal) => goal.current < amount(goal.target)).reduce((sum, goal) => sum + amount(goal.monthlyContribution), 0));
   const margin = amount(ingresos - gastos - inputs.debtPayments - goalCommitments);
   const targetRate = state.financialSettings.savingsTargetType === "percentage" ? Number(state.financialSettings.savingsTargetValue) / 100 : Number(state.financialSettings.savingsTargetValue) / ingresos;
   const actualRate = ingresos > 0 ? margin / ingresos : 0;
   const cashScore = clamp((actualRate / Math.max(0.01, targetRate)) * 100, 0, 100);
-  const emergencyTarget = inputs.essentialExpenses * Math.max(1, Number(state.emergencyFund.monthsTarget) || 3);
-  const reserveRatio = emergencyTarget > 0 ? Number(state.emergencyFund.current) / emergencyTarget : 0;
+  const reserve = getReserve(state).total;
+  const reserveTarget = inputs.essentialExpenses * Math.max(1, Number(state.emergencyFund.monthsTarget) || 3);
+  const reserveRatio = reserveTarget > 0 ? reserve / reserveTarget : 0;
   const reserveScore = clamp(reserveRatio * 100, 0, 100);
   const dti = ingresos > 0 ? inputs.debtPayments / ingresos : 1;
   const debtScore = state.financialSettings.debtStatus === "none" ? 100 : clamp(100 - dti * 180, 0, 100);
   const planningCriteria = [
     { met: state.financialSettings.essentialExpensesConfigured, label: "gastos esenciales definidos" },
     { met: Number(state.financialSettings.savingsTargetValue) > 0, label: "meta de ahorro definida" },
-    { met: state.emergencyFund.configured, label: "fondo de emergencia configurado" },
+    { met: state.emergencyFund.configured, label: "ahorro de respaldo definido" },
     { met: state.financialSettings.debtStatus === "none" || getTotalDebtBalance(state) > 0, label: "deudas revisadas" },
   ];
   const planningScore = planningCriteria.filter((criterion) => criterion.met).length * 25;
   const breakdown = {
     flujoCaja: { score: Math.round(cashScore), weight: FINANCIAL_HEALTH_WEIGHTS.flujoCaja, reason: margin < 0 ? `Al mes te faltan ${fmtBs(-margin, state.profile?.currency)} para cubrir gastos, deudas y aportes.` : `Al mes te sobran ${fmtBs(margin, state.profile?.currency)} después de gastos, deudas y aportes.`, action: margin < 0 ? "Reduce gastos o compromisos mensuales." : "Mantén un margen acorde con tu meta de ahorro." },
-    reserva: { score: Math.round(reserveScore), weight: FINANCIAL_HEALTH_WEIGHTS.reserva, reason: `Tu fondo cubre ${(inputs.essentialExpenses > 0 ? Number(state.emergencyFund.current) / inputs.essentialExpenses : 0).toLocaleString("es-BO", { maximumFractionDigits: 1 })} meses de gastos esenciales.`, action: reserveRatio < 1 ? "Aumenta tu fondo hasta el objetivo configurado." : "Conserva esta reserva separada de gastos cotidianos." },
+    reserva: { score: Math.round(reserveScore), weight: FINANCIAL_HEALTH_WEIGHTS.reserva, reason: `Tus ahorros cubren ${(inputs.essentialExpenses > 0 ? reserve / inputs.essentialExpenses : 0).toLocaleString("es-BO", { maximumFractionDigits: 1 })} meses de gastos esenciales.`, action: reserveRatio < 1 ? "Aumenta tus ahorros hasta cubrir los meses que elegiste." : "Mantén estos ahorros separados de tus gastos diarios." },
     endeudamiento: { score: Math.round(debtScore), weight: FINANCIAL_HEALTH_WEIGHTS.endeudamiento, reason: `Los pagos mensuales de deuda equivalen al ${Math.round(dti * 100)}% de tus ingresos.`, action: dti > 0.35 ? "Prioriza la deuda de mayor tasa y evita nuevas cuotas." : "Mantén tus pagos al día." },
     planificacion: { score: Math.round(planningScore), weight: FINANCIAL_HEALTH_WEIGHTS.planificacion, reason: `${planningCriteria.filter((criterion) => criterion.met).length} de 4 elementos básicos están configurados.`, action: planningScore < 100 ? `Completa: ${planningCriteria.filter((criterion) => !criterion.met).map((criterion) => criterion.label).join(", ")}.` : "Revisa tus supuestos cuando cambie tu situación." },
   };
@@ -406,8 +422,8 @@ export function calculateFinancialHealth(state, referenceDate = new Date()) {
   const comparison = getMonthlyComparison(state, referenceDate);
   const confidence = comparison.available && comparison.confidence !== "baja" ? "alta" : "media";
   const lowest = Object.entries(breakdown).sort((a, b) => a[1].score - b[1].score)[0];
-  const labels = { flujoCaja: "lo que te sobra al mes", reserva: "tu ahorro para emergencias", endeudamiento: "el peso de tus deudas", planificacion: "la planificación" };
-  return { available: true, score, breakdown, weights: FINANCIAL_HEALTH_WEIGHTS, confidence, missing: [], dti, margin, coverageMonths: Number(state.emergencyFund.current) / inputs.essentialExpenses, resumen: `Tu principal oportunidad está en ${labels[lowest[0]]}.`, inputs };
+  const labels = { flujoCaja: "lo que te sobra al mes", reserva: "tu ahorro de respaldo", endeudamiento: "el peso de tus deudas", planificacion: "la planificación" };
+  return { available: true, score, breakdown, weights: FINANCIAL_HEALTH_WEIGHTS, confidence, missing: [], dti, margin, coverageMonths: reserve / inputs.essentialExpenses, resumen: `Tu principal oportunidad está en ${labels[lowest[0]]}.`, inputs };
 }
 
 export function hasFinancialData(state) {

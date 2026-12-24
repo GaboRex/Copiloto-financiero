@@ -7,15 +7,15 @@
 // que tú defines para planificar), recortados a 40 caracteres.
 //
 // Todos los números salen de las reglas de la app: el modelo solo los explica.
-import { calculateAvailableMoney, calculateFinancialHealth, getBalanceWithCarryover, getCategoryTrends, getCreditCardDebt, getEmergencyFundStatus, getManualDebts, getSavingsBalance, getUpcomingCommitments, summarizeByCategory, summarizeMonth } from "../financial/calculations.js";
+import { calculateAvailableMoney, calculateFinancialHealth, getBalanceWithCarryover, getCategoryTrends, getCreditCardDebt, getManualDebts, getReserveStatus, getSavingsBalance, getUpcomingCommitments, summarizeByCategory, summarizeMonth } from "../financial/calculations.js";
 import { getMonthPace } from "../financial/pace.js";
-import { goalProgress, estimateGoalCompletion } from "../financial/goals.js";
+import { goalProgress, estimateGoalCompletion, getSavingsPlans } from "../financial/goals.js";
 import { summarizeBudgets } from "../financial/budgets.js";
 import { localDateString } from "../financial/format.js";
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const label = (text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, 40);
-const COMMITMENT_KIND = { gasto_recurrente: "pago fijo", deuda: "cuota de deuda", tarjeta: "pago mínimo de tarjeta", objetivo: "aporte a objetivo" };
+const COMMITMENT_KIND = { gasto_recurrente: "pago fijo", deuda: "cuota de deuda", tarjeta: "pago mínimo de tarjeta", objetivo: "aporte a plan de ahorro" };
 const PACE_STATUS = { con_margen: "vas bien (con margen)", al_dia: "al día", adelantado: "adelantado (gastó más de lo previsto, aún recuperable)", riesgo: "en riesgo (al ritmo actual no llega a fin de mes)", excedido: "excedido (ya usó el plan del mes)", sin_margen: "sin margen tras pagos fijos" };
 
 // balance es el que se ve en Inicio: parte del saldo con el que empezó el mes.
@@ -29,7 +29,7 @@ export function buildCopilotSnapshot(state, referenceDate = new Date()) {
   const cash = calculateAvailableMoney(state, referenceDate);
   const pace = getMonthPace(state, referenceDate);
   const health = calculateFinancialHealth(state, referenceDate);
-  const emergency = getEmergencyFundStatus(state, referenceDate);
+  const reserve = getReserveStatus(state, referenceDate);
   const today = localDateString(referenceDate);
 
   return {
@@ -66,11 +66,11 @@ export function buildCopilotSnapshot(state, referenceDate = new Date()) {
     saludFinanciera: health.available
       ? { puntaje: health.score, deCien: 100, componentes: Object.fromEntries(Object.entries(health.breakdown).map(([key, value]) => [key, { puntaje: value.score, motivo: value.reason, sugerencia: value.action }])) }
       : { disponible: false, falta: health.missing },
-    fondoDeEmergencia: { actual: emergency.current, meta: emergency.target, mesesObjetivo: emergency.monthsTarget, gastoEsencialMensual: emergency.essentialMonthly },
-    objetivos: (state.goals || []).slice(0, 8).map((goal) => {
+    ahorroDeRespaldo: { actual: reserve.current, meta: reserve.target, mesesObjetivo: reserve.monthsTarget, gastoEsencialMensual: reserve.essentialMonthly },
+    planesDeAhorro: getSavingsPlans(state).slice(0, 8).map((goal) => {
       const progress = goalProgress(goal);
       const estimate = estimateGoalCompletion(goal);
-      return { nombre: label(goal.name), meta: round(goal.target), ahorrado: round(goal.current), falta: round(progress.restante), aporteMensual: round(goal.monthlyContribution), mesesEstimados: estimate.months };
+      return { nombre: label(goal.name), meta: round(goal.target), ahorrado: round(goal.current), falta: round(progress.restante), aporteMensual: round(goal.monthlyContribution), fechaMeta: goal.targetDate || null, mesesEstimados: estimate.months };
     }),
     deudas: getManualDebts(state).filter((debt) => Number(debt.balance) > 0).slice(0, 8).map((debt, index) => ({
       deuda: `Deuda ${index + 1}`, saldo: round(debt.balance), cuotaMensual: round(debt.installment), tasaAnualPct: debt.rate ?? null,

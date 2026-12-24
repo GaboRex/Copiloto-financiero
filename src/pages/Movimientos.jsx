@@ -87,7 +87,7 @@ export default function Movimientos() {
           </section>)}</Card>}
       <Modal open={modalOpen} onClose={cerrarNuevo} title="Nuevo movimiento"><TransactionForm key={movementType} initialType={movementType} onSuccess={cerrarNuevo} /></Modal>
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Editar ${editing?.description || "movimiento"}`}><TransactionForm key={editing?.id} transaction={editing} onSuccess={() => setEditing(null)} />{editing ? <div className="mt-3 border-t border-line pt-3"><Button variant="ghost" className="w-full text-brick hover:text-brick" onClick={() => { if (eliminar(editing)) setEditing(null); }}><Trash2 size={16} aria-hidden="true" />Eliminar movimiento</Button></div> : null}</Modal>
-      <Modal open={transferOpen} onClose={cerrarNuevo} title="Traspaso entre cuentas"><TransferForm onSuccess={cerrarNuevo} /></Modal>
+      <Modal open={transferOpen} onClose={cerrarNuevo} title="Traspaso entre cuentas"><TransferForm onSuccess={cerrarNuevo} initialToAccountId={params.get("hacia")} /></Modal>
       <Modal open={Boolean(viewingTransfer)} onClose={() => setViewingTransfer(null)} title="Traspaso">{viewingTransfer ? <TransferDetail item={viewingTransfer} currency={state.profile.currency} fromName={accountName(viewingTransfer.fromAccountId)} toName={accountName(viewingTransfer.toAccountId)} onDelete={() => { if (eliminarTraspaso(viewingTransfer)) setViewingTransfer(null); }} /> : null}</Modal>
       <Modal open={recurringOpen} onClose={cerrarNuevo} title="Ingresos y gastos recurrentes"><RecurringManager /></Modal>
       <SectionGuide section="movements" />

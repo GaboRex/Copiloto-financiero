@@ -79,7 +79,7 @@ export function FinancialHealthSetupForm({ onSuccess }) {
         </Field>
       </div>
 
-      <Field label="Objetivo de fondo de emergencia">
+      <Field label="¿Cuántos meses de gastos quieres tener ahorrados?">
         <Select value={emergencyMonths} onChange={(event) => setEmergencyMonths(event.target.value)}>
           <option value="1">1 mes de gastos esenciales</option>
           <option value="3">3 meses de gastos esenciales</option>

@@ -1,5 +1,6 @@
 // Reducer financiero puro: no depende de React ni del almacenamiento, por lo que
 // se puede probar en Node y reutilizar al reintentar guardados tras un conflicto.
+import { getLinkableAccounts, getSavingsPlans } from "../services/financial/goals.js";
 import { buildStatementTransactions } from "../services/import/statementReview.js";
 import { buildEmptyState, buildDemoState } from "../data/mockData.js";
 import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta, isAssetAccount, isSavingsAccount, isSpendingAccount } from "../services/financial/ledger.js";
@@ -13,6 +14,13 @@ let uidCounter = 0;
 function uid(prefix) {
   uidCounter += 1;
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}-${uidCounter.toString(36)}`;
+}
+
+// Un plan solo se asocia a una cuenta de Ahorros que no use otro plan.
+function withPlanAccount(state, payload) {
+  if (!("linkedAccountId" in payload)) return payload;
+  const valid = getLinkableAccounts(state, payload.id).some((account) => account.id === payload.linkedAccountId);
+  return { ...payload, linkedAccountId: valid ? payload.linkedAccountId : null };
 }
 
 function money(value) {
@@ -333,6 +341,7 @@ export function financeReducer(state, action) {
         accounts: state.accounts.filter((a) => a.id !== action.payload),
         transactions: state.transactions.filter((transaction) => transaction.accountId !== action.payload),
         budgets: (state.budgets || []).map((budget) => (budget.accountId === action.payload ? { ...budget, accountId: null } : budget)),
+        goals: (state.goals || []).map((goal) => (goal.linkedAccountId === action.payload ? { ...goal, linkedAccountId: null } : goal)),
       };
     }
 
@@ -387,17 +396,18 @@ export function financeReducer(state, action) {
       };
 
     case "ADD_GOAL":
-      return { ...state, goals: [...state.goals, { id: uid("goal"), current: 0, ...action.payload }] };
+      return { ...state, goals: [...state.goals, { id: uid("goal"), current: 0, ...withPlanAccount(state, action.payload) }] };
 
     case "UPDATE_GOAL":
-      return { ...state, goals: state.goals.map((g) => (g.id === action.payload.id ? { ...g, ...action.payload } : g)) };
+      return { ...state, goals: state.goals.map((g) => (g.id === action.payload.id ? { ...g, ...withPlanAccount(state, action.payload) } : g)) };
 
     case "DELETE_GOAL":
       return { ...state, goals: state.goals.filter((g) => g.id !== action.payload) };
 
     case "ADD_TO_GOAL": {
       const amount = money(action.payload.amount);
-      if (!(amount > 0) || !state.goals.some((goal) => goal.id === action.payload.id)) return state;
+      // Con cuenta asociada el avance es su saldo: se aporta con un traspaso.
+      if (!(amount > 0) || !getSavingsPlans(state).some((goal) => goal.id === action.payload.id && !goal.account)) return state;
       return {
         ...state,
         goals: state.goals.map((g) => {
@@ -467,18 +477,13 @@ export function financeReducer(state, action) {
     case "SET_EMERGENCY_FUND":
       return { ...state, emergencyFund: { ...state.emergencyFund, ...action.payload } };
 
-    case "ADD_TO_EMERGENCY_FUND": {
-      const amount = Number(action.payload.amount);
-      if (!Number.isFinite(amount) || amount <= 0) return state;
+    // El antiguo fondo de emergencia pasa a ser un plan de ahorro con lo que tenía anotado.
+    case "CONVERT_EMERGENCY_FUND":
       return {
         ...state,
-        emergencyFund: {
-          ...(state.emergencyFund || { monthsTarget: 3 }),
-          current: Math.max(0, Number(state.emergencyFund?.current) || 0) + amount,
-        },
-        savingsContributions: [...(state.savingsContributions || []), { id: uid("saving"), kind: "emergency", amount: money(amount), date: localDateString(), origin: "user" }],
+        goals: [...state.goals, { id: uid("goal"), ...withPlanAccount(state, action.payload) }],
+        emergencyFund: { ...state.emergencyFund, current: 0 },
       };
-    }
 
     default:
       return state;

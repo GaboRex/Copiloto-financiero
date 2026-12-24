@@ -11,16 +11,16 @@ const newRow = (toAccountId = "", amount = "") => ({ key: `row-${++rowSeed}`, to
 
 // Traspaso entre cuentas propias: de una cuenta a una o varias (p. ej. repartir el salario).
 // Pasar dinero entre tus cuentas no es ingreso ni gasto: solo cambia dónde está.
-export function TransferForm({ onSuccess, initialFromAccountId = null }) {
+export function TransferForm({ onSuccess, initialFromAccountId = null, initialToAccountId = null }) {
   const state = useFinanceState();
   const dispatch = useFinanceDispatch();
   const currency = state.profile.currency;
   const sources = state.accounts.filter(isAssetAccount);
   const destinations = state.accounts.filter((account) => isAssetAccount(account) || isCreditCard(account));
 
-  const defaultSource = sources.find((account) => account.id === initialFromAccountId) || [...sources].sort((a, b) => Number(isSavingsAccount(a)) - Number(isSavingsAccount(b)) || b.balance - a.balance)[0];
+  const defaultSource = sources.find((account) => account.id === initialFromAccountId) || sources.filter((account) => account.id !== initialToAccountId).sort((a, b) => Number(isSavingsAccount(a)) - Number(isSavingsAccount(b)) || b.balance - a.balance)[0];
   const [fromAccountId, setFromAccountId] = useState(defaultSource?.id || "");
-  const [rows, setRows] = useState(() => [newRow(destinations.find((account) => account.id !== defaultSource?.id)?.id || "")]);
+  const [rows, setRows] = useState(() => [newRow((destinations.find((account) => account.id === initialToAccountId) || destinations.find((account) => account.id !== defaultSource?.id))?.id || "")]);
   const [date, setDate] = useState(localDateString());
   const [note, setNote] = useState("");
   const [submitted, setSubmitted] = useState(false);

@@ -1,23 +1,24 @@
 import React, { useState } from "react";
 import { BudgetsPanel } from "../components/budgets/BudgetsPanel.jsx";
+import { SavingsPlans } from "../components/plans/SavingsPlans.jsx";
 import { useSearchParams } from "react-router-dom";
-import { CalendarRange, Landmark, LifeBuoy, Plus, Target } from "lucide-react";
+import { CalendarRange, Landmark, PiggyBank, Plus } from "lucide-react";
 import { isSpendingAccount } from "../services/financial/ledger.js";
 import { useFinanceState, useFinanceDispatch } from "../context/FinanceContext.jsx";
-import { Card, Button, Modal, Field, Input, ProgressBar } from "../components/ui/primitives.jsx";
-import { GoalCard, DebtCard } from "../components/finance/cards.jsx";
-import { estimateGoalCompletion } from "../services/financial/goals.js";
+import { Card, Button, Modal, Field, Input } from "../components/ui/primitives.jsx";
+import { DebtCard } from "../components/finance/cards.jsx";
 import { compareExtraPayment } from "../services/financial/debts.js";
-import { getEmergencyFundStatus, getTotalDebtInstallments } from "../services/financial/calculations.js";
-import { fmtBs, fmtPct } from "../services/financial/format.js";
+import { getTotalDebtInstallments } from "../services/financial/calculations.js";
+import { fmtBs } from "../services/financial/format.js";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 
 const TABS = [
   { id: "presupuestos", label: "Presupuestos", short: "Presupuestos", icon: CalendarRange },
-  { id: "objetivos", label: "Objetivos", short: "Objetivos", icon: Target },
-  { id: "emergencia", label: "Fondo de emergencia", short: "Emergencia", icon: LifeBuoy },
+  { id: "ahorro", label: "Planes de ahorro", short: "Ahorro", icon: PiggyBank },
   { id: "deudas", label: "Deudas", short: "Deudas", icon: Landmark },
 ];
+// Links de versiones anteriores: objetivos y fondo de emergencia ahora son planes de ahorro.
+const OLD_TABS = { objetivos: "ahorro", emergencia: "ahorro" };
 
 function currencyLabel(currency) {
   return currency === "USD" ? "USD" : "Bs";
@@ -26,7 +27,8 @@ function currencyLabel(currency) {
 export default function Planes() {
   const [params, setParams] = useSearchParams();
   // Presupuestos primero: es lo que más se usa en el día a día.
-  const initial = params.get("tab") || (params.get("nuevo") ? "objetivos" : "presupuestos");
+  const requested = params.get("tab") || (params.get("nuevo") ? "ahorro" : "presupuestos");
+  const initial = OLD_TABS[requested] || requested;
   const [tab, setTab] = useState(TABS.some((t) => t.id === initial) ? initial : "presupuestos");
   const index = TABS.findIndex((t) => t.id === tab);
 
@@ -49,13 +51,13 @@ export default function Planes() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-display text-2xl font-semibold">Planes</h1>
-      {/* Control segmentado: las 4 pestañas caben siempre (sin scroll lateral) y un
+      {/* Control segmentado: las pestañas caben siempre (sin scroll lateral) y un
           indicador se desliza bajo la activa. */}
       <div role="tablist" aria-label="Secciones de planes" onKeyDown={onKeyDown}
-        className="relative grid grid-cols-4 rounded-xl bg-paper-raised p-1 sm:max-w-xl">
+        className="relative grid grid-cols-3 rounded-xl bg-paper-raised p-1 sm:max-w-xl">
         <span aria-hidden="true"
           className="absolute top-1 bottom-1 left-1 rounded-lg bg-paper shadow-sm ring-1 ring-line/60 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.2,0.8,0.2,1)]"
-          style={{ width: "calc((100% - 0.5rem) / 4)", transform: `translateX(${index * 100}%)` }} />
+          style={{ width: "calc((100% - 0.5rem) / 3)", transform: `translateX(${index * 100}%)` }} />
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -71,210 +73,11 @@ export default function Planes() {
       </div>
       <div key={tab} id="planes-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="tab-panel">
         {tab === "presupuestos" && <BudgetsPanel />}
-        {tab === "objetivos" && <Objetivos autoOpen={Boolean(params.get("nuevo"))} />}
-        {tab === "emergencia" && <FondoEmergencia />}
+        {tab === "ahorro" && <SavingsPlans autoOpen={Boolean(params.get("nuevo"))} />}
         {tab === "deudas" && <Deudas />}
       </div>
       <SectionGuide section="plans" />
     </div>
-  );
-}
-
-function Objetivos({ autoOpen }) {
-  const state = useFinanceState();
-  const dispatch = useFinanceDispatch();
-  const currency = state.profile?.currency || "BOB";
-  const unit = currencyLabel(currency);
-  const [modalOpen, setModalOpen] = useState(autoOpen);
-  const [form, setForm] = useState({ name: "", target: "", current: "", monthlyContribution: "" });
-  const [editingGoal, setEditingGoal] = useState(null);
-  const [simGoal, setSimGoal] = useState(null);
-  const [simAporte, setSimAporte] = useState("");
-  const [aporteGoal, setAporteGoal] = useState(null);
-  const [aporteMonto, setAporteMonto] = useState("");
-
-  function guardar(e) {
-    e.preventDefault();
-    const target = Number(form.target);
-    const current = Number(form.current || 0);
-    const monthlyContribution = Number(form.monthlyContribution || 0);
-    if (!form.name.trim() || !Number.isFinite(target) || target <= 0 || !Number.isFinite(current) || current < 0 || !Number.isFinite(monthlyContribution) || monthlyContribution < 0) return;
-    dispatch({
-      type: editingGoal ? "UPDATE_GOAL" : "ADD_GOAL",
-      payload: {
-        ...(editingGoal ? { id: editingGoal.id } : {}),
-        name: form.name.trim(),
-        target,
-        current: Math.min(target, current),
-        monthlyContribution,
-      },
-    });
-    setForm({ name: "", target: "", current: "", monthlyContribution: "" });
-    setEditingGoal(null);
-    setModalOpen(false);
-  }
-
-  const simulacion = simGoal && simAporte ? estimateGoalCompletion(simGoal, Number(simAporte)) : null;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => { setEditingGoal(null); setForm({ name: "", target: "", current: "", monthlyContribution: "" }); setModalOpen(true); }}>
-          <Plus size={14} /> Nuevo objetivo
-        </Button>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-4 stagger">
-        {state.goals.map((g) => (
-          <GoalCard
-            key={g.id}
-            goal={g}
-            currency={currency}
-            onDelete={() => { if (window.confirm(`Eliminar el objetivo “${g.name}”? Los aportes registrados se conservarán en el historial de ahorro.`)) dispatch({ type: "DELETE_GOAL", payload: g.id }); }}
-            onEdit={() => { setEditingGoal(g); setForm({ name: g.name, target: String(g.target), current: String(g.current), monthlyContribution: String(g.monthlyContribution || 0) }); setModalOpen(true); }}
-            onAdd={() => {
-              setAporteGoal(g);
-              setAporteMonto("");
-            }}
-            onOpen={() => {
-              setSimGoal(g);
-              setSimAporte(String(g.monthlyContribution));
-            }}
-          />
-        ))}
-        {state.goals.length === 0 && <p className="text-ink-soft text-sm">Aún no tienes objetivos. Crea el primero.</p>}
-      </div>
-
-      <Modal open={Boolean(aporteGoal)} onClose={() => setAporteGoal(null)} title="Registrar aporte">
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-ink-soft">Añade un ahorro real a «{aporteGoal?.name || ""}».</p>
-          <Field label="Monto del aporte">
-            <Input type="number" min="0.01" step="0.01" value={aporteMonto} onChange={(e) => setAporteMonto(e.target.value)} />
-          </Field>
-          <Button
-            onClick={() => {
-              const amount = Number(aporteMonto);
-              if (!aporteGoal || !Number.isFinite(amount) || amount <= 0) return;
-              dispatch({ type: "ADD_TO_GOAL", payload: { id: aporteGoal.id, amount } });
-              setAporteGoal(null);
-            }}
-          >
-            Registrar aporte
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal open={modalOpen} onClose={() => { setModalOpen(false); setEditingGoal(null); }} title={editingGoal ? `Editar objetivo — ${editingGoal.name}` : "Nuevo objetivo"}>
-        <form onSubmit={guardar} className="flex flex-col gap-3">
-          <Field label="Nombre del objetivo">
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej. Comprar un auto" required />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={`Monto objetivo (${unit})`}>
-              <Input type="number" min="0.01" step="0.01" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} required />
-            </Field>
-            <Field label={`Ya tienes (${unit})`}>
-              <Input type="number" min="0" step="0.01" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
-            </Field>
-          </div>
-          <Field label={`Aporte mensual (${unit})`}>
-            <Input type="number" min="0" step="0.01" value={form.monthlyContribution} onChange={(e) => setForm({ ...form, monthlyContribution: e.target.value })} />
-          </Field>
-          <Button type="submit" className="mt-2">{editingGoal ? "Guardar cambios" : "Guardar"}</Button>
-        </form>
-      </Modal>
-
-      <Modal open={Boolean(simGoal)} onClose={() => setSimGoal(null)} title={`Simulador — ${simGoal?.name || ""}`}>
-        <div className="flex flex-col gap-3">
-          <Field label={`¿Qué pasa si ahorro (${unit}/mes)?`}>
-            <Input type="number" value={simAporte} onChange={(e) => setSimAporte(e.target.value)} />
-          </Field>
-          {simulacion && (
-            <p className="text-sm">
-              {simulacion.months == null
-                ? "Con ese aporte nunca llegarías a la meta."
-                : `Alcanzarías el objetivo en ${simulacion.months} meses (${simulacion.date.toLocaleDateString("es-BO", { month: "long", year: "numeric" })}).`}
-            </p>
-          )}
-          <Button
-            variant="secondary"
-            onClick={() => {
-              const monthlyContribution = Number(simAporte);
-              if (!Number.isFinite(monthlyContribution) || monthlyContribution < 0) return;
-              dispatch({ type: "UPDATE_GOAL", payload: { id: simGoal.id, monthlyContribution } });
-              setSimGoal(null);
-            }}
-          >
-            Usar este aporte como mi plan
-          </Button>
-        </div>
-      </Modal>
-    </div>
-  );
-}
-
-function FondoEmergencia() {
-  const state = useFinanceState();
-  const dispatch = useFinanceDispatch();
-  const currency = state.profile?.currency || "BOB";
-  const unit = currencyLabel(currency);
-  const { essentialMonthly, target, progresoPct, faltante, current, hasExpenses } = getEmergencyFundStatus(state);
-  const [aporte, setAporte] = useState("");
-
-  return (
-    <Card>
-      <div className="text-ink-soft text-xs">Gastos esenciales mensuales</div>
-      <div className="font-display text-xl font-semibold">{fmtBs(essentialMonthly, currency)}</div>
-
-      <div className="mt-4 text-ink-soft text-xs">Objetivo recomendado ({state.emergencyFund?.monthsTarget || 3} meses)</div>
-      <div className="font-display text-xl font-semibold">{fmtBs(target, currency)}</div>
-
-      <div className="mt-4">
-        <div className="flex justify-between text-sm mb-1">
-          <span>Ahorro actual: {fmtBs(current, currency)}</span>
-          <span className="text-ink-soft">{fmtPct(progresoPct)}</span>
-        </div>
-        <ProgressBar value={progresoPct * 100} color="rgb(var(--teal))" />
-      </div>
-
-
-      {!hasExpenses ? (
-        <p className="text-sm mt-3 text-ink-soft">Registra al menos un gasto esencial para calcular tu objetivo recomendado.</p>
-      ) : (
-        <p className="text-sm mt-3">
-          {faltante > 0
-            ? "Te faltan " + fmtBs(faltante, currency) + " para alcanzar tu objetivo."
-            : "Ya alcanzaste tu fondo de emergencia recomendado."}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2 mt-3">
-        {[3, 6].map((m) => (
-          <Button
-            key={m}
-            size="sm"
-            variant={(state.emergencyFund?.monthsTarget || 3) === m ? "primary" : "secondary"}
-            onClick={() => dispatch({ type: "SET_EMERGENCY_FUND", payload: { monthsTarget: m, configured: true } })}
-          >
-            {m} meses
-          </Button>
-        ))}
-      </div>
-      <div className="flex gap-2 items-end mt-4">
-        <Field label={`Añadir ahorro actual (${unit})`}>
-          <Input type="number" min="0.01" step="0.01" value={aporte} onChange={(e) => setAporte(e.target.value)} />
-        </Field>
-        <Button
-          size="sm"
-          onClick={() => {
-            const amount = Number(aporte);
-            if (!Number.isFinite(amount) || amount <= 0) return;
-            dispatch({ type: "ADD_TO_EMERGENCY_FUND", payload: { amount } });
-            setAporte("");
-          }}
-        >
-          Registrar ahorro
-        </Button>
-      </div>
-    </Card>
   );
 }
 

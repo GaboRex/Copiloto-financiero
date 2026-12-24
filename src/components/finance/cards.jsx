@@ -3,9 +3,9 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Car, CircleDollarSign, Cla
 import { fmtBs, fmtFecha, fmtPct } from "../../services/financial/format.js";
 import { isSavingsAccount } from "../../services/financial/ledger.js";
 import { ProgressBar, Badge, IconButton } from "../ui/primitives.jsx";
-import { goalProgress, estimateGoalCompletion } from "../../services/financial/goals.js";
+import { goalProgress, estimateGoalCompletion, getMonthlyNeeded } from "../../services/financial/goals.js";
 
-export function AccountCard({ account, currency = account.currency, onDelete, onEdit, onTransfer, monthSpending = 0 }) {
+export function AccountCard({ account, currency = account.currency, onDelete, onEdit, onTransfer, monthSpending = 0, planName = null }) {
   const isCard = account.type === "tarjeta_credito";
   const isSavings = isSavingsAccount(account);
   const isNegative = !isCard && Number(account.balance) < 0;
@@ -21,7 +21,7 @@ export function AccountCard({ account, currency = account.currency, onDelete, on
       <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : isSavings ? "Ahorrado" : isNegative ? "Saldo en negativo" : "Saldo"}</div>
       {isCard ? <div className="text-ink-soft text-xs">Pago mínimo: {account.minimumPayment ? fmtBs(account.minimumPayment, currency) : "Por completar"} · Día de pago: {account.paymentDay || "Por completar"}</div> : null}
       <div className="mt-2 pt-2 border-t border-dotted border-line flex items-center justify-between gap-2 text-xs">
-        {isSavings ? <span className="text-ink-soft">Suma con un traspaso en Movimientos</span> : <span className="text-ink-soft">Gastado este mes: <strong className="text-ink tabular-nums">{fmtBs(monthSpending, currency)}</strong></span>}
+        {isSavings ? <span className="text-ink-soft">{planName ? `Plan: ${planName}` : "Suma con un traspaso en Movimientos"}</span> : <span className="text-ink-soft">Gastado este mes: <strong className="text-ink tabular-nums">{fmtBs(monthSpending, currency)}</strong></span>}
         {onTransfer ? <button type="button" onClick={onTransfer} className="-mr-1 inline-flex items-center gap-1 rounded px-1.5 min-h-[32px] font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" aria-label={`Traspasar desde ${account.name}`}><ArrowLeftRight size={13} aria-hidden="true" />Traspasar</button> : null}
       </div>
     </div>
@@ -93,6 +93,8 @@ export function TransactionItem({ tx, category, categoryName, accountName, curre
 export function GoalCard({ goal, currency = "BOB", onDelete, onOpen, onAdd, onEdit }) {
   const { restante, progresoPct } = goalProgress(goal);
   const est = estimateGoalCompletion(goal);
+  const needed = getMonthlyNeeded(goal);
+  const monthYear = (date) => date.toLocaleDateString("es-BO", { month: "long", year: "numeric" });
   return (
     <div className="border border-line rounded-lg p-4 flex flex-col gap-2 bg-paper transition duration-200 hover:shadow-card hover:border-line-strong/50">
       <div className="flex items-center justify-between">
@@ -104,13 +106,16 @@ export function GoalCard({ goal, currency = "BOB", onDelete, onOpen, onAdd, onEd
       </div>
       <ProgressBar value={progresoPct * 100} color="rgb(var(--teal))" />
       <div className="text-ink-soft text-xs">
-        {est.months == null
-          ? "Define un aporte mensual para estimar la fecha."
-          : `A ${fmtBs(goal.monthlyContribution, currency)}/mes, la alcanzas en ${est.months} meses (${est.date.toLocaleDateString("es-BO", { month: "long", year: "numeric" })}).`}
+        {restante === 0 ? null
+          : needed?.overdue ? `La fecha era ${monthYear(needed.date)} y faltan ${fmtBs(restante, currency)}. Puedes cambiarla al editar el plan.`
+          : needed ? `Para llegar en ${monthYear(needed.date)}, ahorra ${fmtBs(needed.monthly, currency)} al mes.`
+          : est.months == null ? "Ponle una fecha para saber cuánto ahorrar al mes."
+          : `Con ${fmtBs(goal.monthlyContribution, currency)} al mes, llegas en ${monthYear(est.date)}.`}
       </div>
+      <div className="flex items-center gap-1.5 text-xs text-ink-soft">{goal.account ? <><PiggyBank size={14} aria-hidden="true" className="shrink-0 text-teal" />Ahorras en {goal.account.name}</> : "Sin cuenta asociada: el avance se anota a mano."}</div>
       {onAdd && (
         <button onClick={onAdd} className="text-ochre-ink text-sm underline underline-offset-2 text-left py-2.5 min-h-[40px] self-start">
-          Registrar aporte
+          {goal.account ? "Traspasar a este plan" : "Registrar aporte"}
         </button>
       )}
       {onOpen && (
@@ -118,7 +123,7 @@ export function GoalCard({ goal, currency = "BOB", onDelete, onOpen, onAdd, onEd
           Simular otro aporte
         </button>
       )}
-      {restante === 0 && <Badge level="positive">Objetivo alcanzado</Badge>}
+      {restante === 0 && <Badge level="positive">Meta alcanzada</Badge>}
     </div>
   );
 }

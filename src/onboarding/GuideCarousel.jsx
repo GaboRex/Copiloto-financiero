@@ -17,7 +17,7 @@ const STEPS = [
   {
     icon: Target,
     title: "Planes",
-    text: "Crea objetivos, planifica tu ahorro, administra tus deudas y organiza tus prioridades financieras.",
+    text: "Crea planes de ahorro, administra tus deudas y organiza tus prioridades financieras.",
   },
   {
     icon: BarChart3,

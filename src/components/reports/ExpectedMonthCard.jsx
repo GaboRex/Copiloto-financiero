@@ -26,7 +26,7 @@ export function ExpectedMonthCard() {
     <p className="mt-2 border-t border-line pt-2 text-xs text-ink-soft tabular-nums">En lo que va del mes recibiste {money(month.received)} y gastaste {money(month.spent)}.</p>
     <PendingList title="Por cobrar" items={month.incomes} sign="+" money={money} />
     <PendingList title="Por pagar" items={month.payments} sign="−" money={money} />
-    <p className="mt-3 text-xs text-ink-soft">{month.hasPlan ? "Sale de tus recurrentes, deudas y objetivos. " : "Aún no hay ingresos ni pagos pendientes este mes. "}<Link to={RECURRING_URL} className="text-ochre-ink underline underline-offset-2">{month.hasPlan ? "Editar recurrentes" : "Añadir sueldo, alquiler u otros fijos"}</Link></p>
+    <p className="mt-3 text-xs text-ink-soft">{month.hasPlan ? "Sale de tus recurrentes, deudas y planes de ahorro. " : "Aún no hay ingresos ni pagos pendientes este mes. "}<Link to={RECURRING_URL} className="text-ochre-ink underline underline-offset-2">{month.hasPlan ? "Editar recurrentes" : "Añadir sueldo, alquiler u otros fijos"}</Link></p>
   </Card>;
 }
 

@@ -1,5 +1,5 @@
 import { calculateFinancialHealth, getCategoryTrends, getMonthlyComparison, getTotalDebtInstallments, projectCashFlow } from "./calculations.js";
-import { estimateGoalCompletion, goalProgress } from "./goals.js";
+import { estimateGoalCompletion, getSavingsPlans, goalProgress } from "./goals.js";
 import { fmtBs, fmtPct, fmtRango } from "./format.js";
 
 export function generateInsights(state, referenceDate = new Date()) {
@@ -16,7 +16,7 @@ export function generateInsights(state, referenceDate = new Date()) {
   const health = calculateFinancialHealth(state, referenceDate);
   if (health.available && health.dti > 0.35) insights.push({ id: "dti-alto", level: "danger", title: "Tus pagos de deuda son elevados", detail: `${fmtBs(getTotalDebtInstallments(state), currency)} al mes, equivalentes a ${fmtPct(health.dti)} del ingreso.` });
 
-  (state.goals || []).forEach((goal) => { const estimate = estimateGoalCompletion(goal); if (goalProgress(goal).progresoPct < 1 && estimate.months > 24) insights.push({ id: `goal-${goal.id}`, level: "warning", title: `El objetivo “${goal.name}” necesita más tiempo`, detail: `Con ${fmtBs(goal.monthlyContribution, currency)} al mes tardarías aproximadamente ${estimate.months} meses.` }); });
+  getSavingsPlans(state).forEach((goal) => { const estimate = estimateGoalCompletion(goal); if (goalProgress(goal).progresoPct < 1 && estimate.months > 24) insights.push({ id: `goal-${goal.id}`, level: "warning", title: `El plan “${goal.name}” necesita más tiempo`, detail: `Con ${fmtBs(goal.monthlyContribution, currency)} al mes tardarías aproximadamente ${estimate.months} meses.` }); });
 
   const projection = projectCashFlow(state, { mode: "rolling_30", referenceDate });
   if (projection.available && projection.atRisk) insights.push({ id: "cash-risk", level: "danger", title: "Riesgo de liquidez en los próximos 30 días", detail: "La proyección cae por debajo de cero al incluir compromisos, deuda y gastos estimados." });
