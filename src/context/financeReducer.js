@@ -7,8 +7,12 @@ import { localDateString } from "../services/financial/format.js";
 import { sanitizeBudget, sanitizeBudgetLink } from "../services/financial/budgets.js";
 import { buildCategories, categoryUsage, CATEGORY_NAME_MAX, isDefaultCategory, nextCustomColor, normalizeCategoryName } from "../services/financial/categories.js";
 
+// El contador evita ids repetidos dentro del mismo milisegundo: dos asientos de un traspaso
+// con el mismo id se pisarían al guardarse y los saldos quedarían mal.
+let uidCounter = 0;
 function uid(prefix) {
-  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  uidCounter += 1;
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}-${uidCounter.toString(36)}`;
 }
 
 function money(value) {

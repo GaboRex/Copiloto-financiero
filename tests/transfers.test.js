@@ -30,9 +30,9 @@ test("repartir el salario desde una cuenta a varias mueve los saldos y conserva 
   const legs = after.transactions.filter((transaction) => transaction.type === "transferencia");
   assert.equal(legs.length, 4, "dos asientos por destino");
   assert.equal(new Set(legs.map((leg) => leg.transferGroupId)).size, 2);
-  // Un traspaso no es ingreso ni gasto.
+  // Un traspaso no es ingreso ni gasto (el saldo inicial, que sí cuenta, no cambia).
   const period = summarizePeriod(after, new Date(2026, 10, 1), new Date(2026, 10, 30));
-  assert.equal(period.ingresos, 0);
+  assert.equal(period.ingresos, period.saldoInicial);
   assert.equal(period.gastos, 0);
 });
 
@@ -107,3 +107,11 @@ function pgliteClient(db, userId) {
     },
   };
 }
+
+test("los asientos de un reparto nunca comparten id aunque se creen en el mismo instante", (context) => {
+  context.mock.method(Date, "now", () => 1);
+  context.mock.method(Math, "random", () => 0.5);
+  const after = financeReducer(stateWithAccounts(), { type: "TRANSFER_BETWEEN_ACCOUNTS", payload: { fromAccountId: "bisa", date: "2026-11-30", destinations: [{ toAccountId: "bnb", amount: 1500 }, { toAccountId: "sol", amount: 1000 }] } });
+  const ids = after.transactions.map((transaction) => transaction.id);
+  assert.equal(new Set(ids).size, ids.length);
+});
