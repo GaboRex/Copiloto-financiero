@@ -1,4 +1,5 @@
 import { buildEmptyState } from "../data/mockData.js";
+import { sanitizeHiddenAnalysisCards } from "./financial/analysisCards.js";
 import { buildCategories, sanitizeCustomCategories, sanitizeRemovedCategoryIds } from "./financial/categories.js";
 
 export const CURRENT_SCHEMA_VERSION = 2;
@@ -60,5 +61,6 @@ export function migrateState(savedState) {
       projection: { ...empty.financialSettings.projection, ...(savedState.financialSettings?.projection || {}) },
     },
     sectionGuidesSeen: savedState.sectionGuidesSeen || {},
+    hiddenAnalysisCards: sanitizeHiddenAnalysisCards(savedState.hiddenAnalysisCards),
   };
 }

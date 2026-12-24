@@ -166,6 +166,7 @@ export function buildEmptyState() {
       projection: { expectedMonthlyIncome: null, expectedVariableExpenses: null, nextIncomeDate: null, incomeFrequency: "mensual" },
     },
     sectionGuidesSeen: {},
+    hiddenAnalysisCards: [],
     demoBackup: null,
   };
 }
@@ -224,6 +225,7 @@ export function buildDemoState() {
       projection: { expectedMonthlyIncome: 4000, expectedVariableExpenses: 550, nextIncomeDate: null, incomeFrequency: "mensual" },
     },
     sectionGuidesSeen: {},
+    hiddenAnalysisCards: [],
     demoBackup: null,
   };
 }
