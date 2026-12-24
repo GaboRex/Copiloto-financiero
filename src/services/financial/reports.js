@@ -1,7 +1,7 @@
 // Datos de los reportes de Análisis. Son funciones puras: cada gráfico recibe lo que
 // necesita ya calculado, así se pueden reutilizar en otras pantallas.
 import { addDays, addMonths, endOfMonth, fmtRango, localDateString, parseDate, startOfMonth } from "./format.js";
-import { getExpectedIncomes, getOperationalTransactions, getSpendableBalance, getUpcomingCommitments, summarizePeriod } from "./calculations.js";
+import { getExpectedIncomes, getIncomeAndExpenses, getOperationalTransactions, getSpendableBalance, getUpcomingCommitments, summarizePeriod } from "./calculations.js";
 import { isSpendingAccount } from "./ledger.js";
 import { paysRecurring } from "./recurring.js";
 
@@ -59,7 +59,7 @@ function byCategory(state, transactions) {
 }
 
 export function getInflowsOutflows(state, start, end) {
-  const transactions = getOperationalTransactions(state, start, end);
+  const transactions = getIncomeAndExpenses(state, start, end);
   const { ingresos, gastos, balanceNeto } = summarizePeriod(state, start, end);
   return {
     ingresos, gastos, resultado: balanceNeto,
@@ -96,14 +96,14 @@ function statementColumns(granularity, offset, referenceDate) {
 }
 
 // Ingresos − gastos por columna de tiempo: los días de un mes, los meses de un año o los
-// últimos años. Los saldos iniciales, ajustes y traspasos no son resultados y no aparecen.
+// últimos años. El saldo inicial cuenta como ingreso; los ajustes y traspasos no aparecen.
 export function getIncomeStatement(state, granularity = "mes", offset = 0, referenceDate = new Date()) {
   const { label, columns } = statementColumns(granularity, offset, referenceDate);
   const keyLength = columns[0].key.length;
   const position = new Map(columns.map((column, index) => [column.key, index]));
   const rows = new Map();
   const totals = { ingreso: columns.map(() => 0), gasto: columns.map(() => 0) };
-  getOperationalTransactions(state, new Date(1900, 0, 1), new Date(9999, 0, 1)).forEach((transaction) => {
+  getIncomeAndExpenses(state, new Date(1900, 0, 1), new Date(9999, 0, 1)).forEach((transaction) => {
     const index = position.get(localDateString(transaction.date).slice(0, keyLength));
     if (index === undefined) return;
     const rowKey = `${transaction.type}:${transaction.category}`;
@@ -137,7 +137,9 @@ export function getExpectedMonth(state, referenceDate = new Date()) {
   const start = startOfMonth(today);
   const end = endOfMonth(today);
   const transactions = getOperationalTransactions(state, start, end);
-  const received = sum(transactions.filter((item) => item.type === "ingreso"), (item) => item.amount);
+  // El saldo inicial no es sueldo cobrado: no descuenta del ingreso estimado.
+  const collected = sum(transactions.filter((item) => item.type === "ingreso"), (item) => item.amount);
+  const received = summarizePeriod(state, start, end).ingresos;
   const spent = sum(transactions.filter((item) => item.type === "gasto"), (item) => item.amount);
 
   const monthly = new Set((state.recurringExpenses || []).filter((item) => !item.nextDate && (item.frequency || "mensual") === "mensual").map((item) => item.id));
@@ -152,7 +154,7 @@ export function getExpectedMonth(state, referenceDate = new Date()) {
     // Ingreso estimado en la proyección: solo falta lo que no se haya cobrado ya este mes.
     if (!source) {
       if ((state.financialSettings?.projection?.incomeFrequency || "mensual") !== "mensual") return [item];
-      const pending = round(item.amount - received);
+      const pending = round(item.amount - collected);
       return pending > 0 ? [{ ...item, amount: pending }] : [];
     }
     const alreadyReceived = (source.frequency || "mensual") === "mensual"

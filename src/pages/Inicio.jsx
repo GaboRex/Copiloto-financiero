@@ -144,7 +144,7 @@ function MonthSnapshot({ state, readiness }) {
   const previousBalance = comparison ? getBalanceWithCarryover(state, comparison.previous.start, comparison.previous.end).balance : undefined;
   const monthName = new Date().toLocaleDateString("es-BO", { month: "long" });
   const tiles = [
-    { key: "ingresos", label: "Ingresos", value: month.ingresos, previous: comparison?.previous.ingresos, icon: ArrowDownLeft, goodWhenUp: true, tone: "text-teal bg-teal/10" },
+    { key: "ingresos", label: "Ingresos", value: month.ingresos, habitual: comparison?.current.ingresos, previous: comparison?.previous.ingresos, icon: ArrowDownLeft, goodWhenUp: true, tone: "text-teal bg-teal/10" },
     { key: "gastos", label: "Gastos", value: month.gastos, previous: comparison?.previous.gastos, icon: ArrowUpRight, goodWhenUp: false, tone: "text-ochre-ink bg-ochre/15" },
     { key: "balance", label: "Balance", value: balance, previous: previousBalance, icon: Scale, goodWhenUp: true, tone: balance < 0 ? "text-brick bg-brick/10" : "text-teal bg-teal/10" },
   ];
@@ -152,7 +152,8 @@ function MonthSnapshot({ state, readiness }) {
     <div className="flex items-baseline justify-between gap-2 mb-2.5"><h2 className="font-display font-semibold text-lg first-letter:uppercase">{monthName}</h2>{comparison ? <span className="text-xs text-ink-soft">vs. {fmtRango(comparison.previous.start, comparison.previous.end)}</span> : null}</div>
     <div className="grid grid-cols-3 gap-2 sm:gap-3">
       {tiles.map((tile) => {
-        const change = tile.previous ? (tile.value - tile.previous) / Math.abs(tile.previous) : null;
+        // La variación de ingresos no cuenta saldos iniciales: no son un ingreso habitual.
+        const change = tile.previous ? ((tile.habitual ?? tile.value) - tile.previous) / Math.abs(tile.previous) : null;
         const good = change == null ? null : (change >= 0) === tile.goodWhenUp;
         return <div key={tile.key} className="rounded-xl border border-line bg-paper p-3 sm:p-4 transition duration-200 hover:shadow-card">
           <span className={`grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full ${tile.tone}`}><tile.icon size={15} aria-hidden="true" /></span>

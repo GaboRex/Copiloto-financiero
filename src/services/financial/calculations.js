@@ -1,8 +1,9 @@
 // Reglas financieras puras y deterministas. Los movimientos con origen
-// initial_balance, balance_adjustment o internal_transfer explican el libro,
-// pero nunca se tratan como actividad operativa del mes.
+// balance_adjustment o internal_transfer explican el libro, pero no son ingresos ni gastos.
+// El saldo inicial (initial_balance) suma como ingreso en los totales del periodo, pero no
+// es actividad habitual: comparaciones, salud y proyecciones lo dejan fuera.
 import { addDays, addMonths, clamp, daysBetweenInclusive, endOfMonth, fmtBs, localDateString, nextOccurrence, parseDate, startOfMonth } from "./format.js";
-import { getTransactionBalanceDelta, isAssetAccount, isOperatingTransaction, isRealUserTransaction, isSavingsAccount, isSpendingAccount } from "./ledger.js";
+import { getTransactionBalanceDelta, isAssetAccount, isIncomeOrExpense, isOpeningBalance, isOperatingTransaction, isRealUserTransaction, isSavingsAccount, isSpendingAccount } from "./ledger.js";
 import { paysRecurring } from "./recurring.js";
 
 function amount(value) {
@@ -29,8 +30,14 @@ export function getOperationalTransactions(state, start, end) {
   return (state.transactions || []).filter((transaction) => isOperatingTransaction(transaction) && inPeriod(transaction.date, start, end));
 }
 
-export function summarizePeriod(state, start, end) {
-  const transactions = getOperationalTransactions(state, start, end);
+// Movimientos que suman en los totales de ingresos y gastos, con los saldos iniciales.
+export function getIncomeAndExpenses(state, start, end) {
+  return (state.transactions || []).filter((transaction) => isIncomeOrExpense(transaction) && inPeriod(transaction.date, start, end));
+}
+
+// `habitual: true` deja fuera los saldos iniciales: sirve para medir hábitos, no totales.
+export function summarizePeriod(state, start, end, { habitual = false } = {}) {
+  const transactions = habitual ? getOperationalTransactions(state, start, end) : getIncomeAndExpenses(state, start, end);
   const incomes = transactions.filter((transaction) => transaction.type === "ingreso");
   const expenses = transactions.filter((transaction) => transaction.type === "gasto");
   const ingresos = amount(incomes.reduce((sum, transaction) => sum + amount(transaction.amount), 0));
@@ -39,6 +46,7 @@ export function summarizePeriod(state, start, end) {
     start: localDateString(start),
     end: localDateString(end),
     ingresos,
+    saldoInicial: amount(incomes.filter(isOpeningBalance).reduce((sum, transaction) => sum + amount(transaction.amount), 0)),
     gastos,
     balanceNeto: amount(ingresos - gastos),
     transactionCount: transactions.length,
@@ -69,8 +77,8 @@ export function getMonthlyComparison(state, referenceDate = new Date()) {
   const previousEnd = partial
     ? new Date(previousStart.getFullYear(), previousStart.getMonth(), Math.min(today.getDate(), endOfMonth(previousStart).getDate()))
     : endOfMonth(previousStart);
-  const current = summarizePeriod(state, currentStart, today);
-  const previous = summarizePeriod(state, previousStart, previousEnd);
+  const current = summarizePeriod(state, currentStart, today, { habitual: true });
+  const previous = summarizePeriod(state, previousStart, previousEnd, { habitual: true });
   const comparable = current.hasIncomeData && current.hasExpenseData && previous.hasIncomeData && previous.hasExpenseData;
   const minSamples = Math.min(current.transactionCount, previous.transactionCount);
   return {
@@ -143,8 +151,8 @@ export function getSavingsBalance(state) {
 // negativo solo porque los ingresos entran a fin de mes:
 //   saldo anterior + ingresos − gastos − lo apartado en Ahorros
 // Mira las cuentas de uso diario menos lo usado en tarjetas, así que el balance con que
-// cierra un mes es el saldo anterior del siguiente. Los saldos iniciales y ajustes del
-// periodo se suman al saldo anterior: es dinero que ya se tenía, no un ingreso.
+// cierra un mes es el saldo anterior del siguiente. Los saldos iniciales
+// del periodo ya van en los ingresos; los ajustes se suman al saldo anterior.
 export function getBalanceWithCarryover(state, start, end) {
   const accounts = (state.accounts || []).filter((account) => !isSavingsAccount(account));
   const ids = new Set(accounts.map((account) => account.id));
@@ -157,7 +165,7 @@ export function getBalanceWithCarryover(state, start, end) {
     const delta = getTransactionBalanceDelta(transaction);
     const inside = inPeriod(transaction.date, start, end);
     if (inside && transaction.type === "transferencia") aAhorros -= delta;
-    const alreadyOwned = inside && transaction.type !== "transferencia" && !isOperatingTransaction(transaction);
+    const alreadyOwned = inside && transaction.type !== "transferencia" && !isIncomeOrExpense(transaction);
     if (!alreadyOwned) saldoAnterior -= delta;
   });
   saldoAnterior = amount(saldoAnterior);
@@ -345,7 +353,7 @@ export function projectBalance(state, days = 30, referenceDate = new Date()) {
 }
 
 export function getFinancialHealthInputs(state, referenceDate = new Date()) {
-  const period = summarizePeriod(state, startOfMonth(referenceDate), referenceDate);
+  const period = summarizePeriod(state, startOfMonth(referenceDate), referenceDate, { habitual: true });
   const settings = state.financialSettings || {};
   const essentialIds = settings.essentialCategoryIds || [];
   const essentialExpenses = amount(getOperationalTransactions(state, startOfMonth(referenceDate), referenceDate)

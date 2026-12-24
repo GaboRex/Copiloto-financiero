@@ -62,7 +62,7 @@ function StatementTable({ report, currency }) {
     {line(title, `Total ${title}`, group.values, group.total, "font-semibold")}
   </>;
   return <>
-    <p className="mt-4 text-xs text-ink-soft">Montos en {currency === "USD" ? "USD" : "Bs"}. No incluye saldos iniciales, ajustes ni traspasos.</p>
+    <p className="mt-4 text-xs text-ink-soft">Montos en {currency === "USD" ? "USD" : "Bs"}. El saldo inicial de tus cuentas cuenta como ingreso. No incluye ajustes ni traspasos.</p>
     <div className="mt-2 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" tabIndex={0} role="region" aria-label="Tabla del estado de resultados">
     <table className="w-full text-xs">
       <thead><tr className="border-b border-line text-ink-soft">

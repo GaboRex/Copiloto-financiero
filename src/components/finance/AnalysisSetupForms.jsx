@@ -10,7 +10,7 @@ export function FinancialHealthSetupForm({ onSuccess }) {
   const dispatch = useFinanceDispatch();
   const settings = state.financialSettings || {};
   const readiness = getFinancialDataReadiness(state);
-  const knownIncome = Number(state.profile.estimatedMonthlyIncome) || Number(readiness.latestMonth?.ingresos) || 0;
+  const knownIncome = Number(state.profile.estimatedMonthlyIncome) || Number(readiness.latestMonth?.ingresos - readiness.latestMonth?.saldoInicial) || 0;
   const expenseCategories = state.categories.filter((category) => category.type === "gasto");
   const [income, setIncome] = useState(knownIncome || "");
   const [essentialIds, setEssentialIds] = useState(settings.essentialCategoryIds || []);

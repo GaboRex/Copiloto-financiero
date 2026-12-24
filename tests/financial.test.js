@@ -58,6 +58,13 @@ test("recrear o migrar no duplica el movimiento de apertura", () => {
   assert.equal(migrated.transactions.filter((item) => item.origin === "initial_balance").length, 1);
 });
 
+test("el saldo inicial usa la fecha elegida y nunca una inválida o futura", () => {
+  const dateOf = (openingDate) => buildAccountCreation({ id: "a", name: "A", type: "ahorro", balance: 1, openingDate }, createId, referenceDate).openingTransaction.date;
+  const today = dateOf(undefined);
+  assert.equal(dateOf("2026-08-15"), "2026-08-15");
+  ["", "2026-02-31", "ayer", "2999-01-01"].forEach((value) => assert.equal(dateOf(value), today, value));
+});
+
 test("crear una cuenta con saldo cero no crea movimiento", () => {
   const built = buildAccountCreation({ id: "asset", name: "Vacía", type: "efectivo", balance: 0 }, createId, referenceDate);
   assert.equal(built.account.balance, 0);
@@ -89,12 +96,14 @@ test("una tarjeta con 500 utilizados no crea ingreso y sí afecta deuda y compro
   assert.equal(calculateAvailableMoney(state, referenceDate).committed, 100);
 });
 
-test("el saldo inicial aparece en el libro pero no infla ingreso operativo ni balance neto", () => {
+test("el saldo inicial suma como ingreso del periodo, pero no como ingreso habitual", () => {
   const opening = buildAccountCreation({ id: "asset", name: "Ahorros", type: "ahorro", balance: 10000 }, createId, referenceDate).openingTransaction;
   const state = baseState({ transactions: [opening] });
   const summary = summarizePeriod(state, new Date(2026, 8, 1), new Date(2026, 8, 30));
   assert.equal(state.transactions.length, 1);
-  assert.deepEqual({ ingresos: summary.ingresos, gastos: summary.gastos, balance: summary.balanceNeto }, { ingresos: 0, gastos: 0, balance: 0 });
+  assert.deepEqual({ ingresos: summary.ingresos, gastos: summary.gastos, balance: summary.balanceNeto }, { ingresos: 10000, gastos: 0, balance: 10000 });
+  assert.equal(summary.saldoInicial, 10000);
+  assert.equal(summarizePeriod(state, new Date(2026, 8, 1), new Date(2026, 8, 30), { habitual: true }).ingresos, 0);
   assert.equal(getOperationalTransactions(state, new Date(2026, 8, 1), new Date(2026, 8, 30)).length, 0);
 });
 

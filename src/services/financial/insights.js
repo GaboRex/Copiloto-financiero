@@ -29,4 +29,4 @@ export function generateInsights(state, referenceDate = new Date()) {
   return insights.sort((a, b) => priority[a.level] - priority[b.level]);
 }
 
-export function getMainInsight(state) { return generateInsights(state)[0] || { id: "keep-recording", level: "positive", title: "Registra datos reales para recibir observaciones", detail: "Los saldos iniciales explican tus cuentas, pero no cuentan como ingreso." }; }
+export function getMainInsight(state) { return generateInsights(state)[0] || { id: "keep-recording", level: "positive", title: "Registra datos reales para recibir observaciones", detail: "Con tus ingresos y gastos del mes podré decirte qué cambió." }; }

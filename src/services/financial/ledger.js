@@ -40,6 +40,16 @@ export function isOperatingTransaction(transaction) {
     && !NON_OPERATING_ORIGINS.has(transaction.origin);
 }
 
+export function isOpeningBalance(transaction) {
+  return transaction?.type === "ingreso" && transaction.origin === "initial_balance";
+}
+
+// Lo que suma en los totales de ingresos y gastos: la actividad real y el saldo inicial de
+// cada cuenta, que cuenta como ingreso en su fecha.
+export function isIncomeOrExpense(transaction) {
+  return isOperatingTransaction(transaction) || isOpeningBalance(transaction);
+}
+
 export function isRealUserTransaction(transaction) {
   return isOperatingTransaction(transaction) && !transaction.generated && (transaction.origin || "user") === "user";
 }
@@ -64,6 +74,12 @@ export function getOverdraft(accounts, movement, previous = null) {
   return after < 0 && after < current ? { account, current, after } : null;
 }
 
+// Fecha del saldo inicial: la que eligió la persona si es válida y no es futura; si no, hoy.
+function openingDate(value, createdAt) {
+  const today = localDateString(createdAt);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value || "") && localDateString(value) === value && value <= today ? value : today;
+}
+
 export function buildAccountCreation(payload, createId, createdAt = new Date()) {
   // Los ahorros siempre empiezan en cero: su saldo solo viene de traspasos.
   const enteredBalance = isSavingsAccount(payload) ? 0 : Math.max(0, Number(payload.balance) || 0);
@@ -83,14 +99,14 @@ export function buildAccountCreation(payload, createId, createdAt = new Date()) 
     rate: creditCard && payload.rate !== "" ? Number(payload.rate) || null : null,
   };
 
-  // El saldo inicial explica el punto de partida del libro, pero se excluye
-  // expresamente de ingresos operativos, ahorro y proyecciones futuras.
+  // El saldo inicial cuenta como ingreso en su fecha (isIncomeOrExpense), pero no es un
+  // ingreso habitual: no entra en comparaciones, salud financiera ni proyecciones.
   const openingTransaction = !creditCard && enteredBalance > 0 ? {
     id: `${accountId}-initial-balance`,
     type: "ingreso",
     description: `Saldo inicial — ${account.name}`,
     amount: enteredBalance,
-    date: localDateString(createdAt),
+    date: openingDate(payload.openingDate, createdAt),
     category: "saldo_inicial",
     accountId,
     linkedAccountId: accountId,

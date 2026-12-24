@@ -1,13 +1,14 @@
 import React, { useRef, useState } from "react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { ACCOUNT_TYPES, ENABLED_ACCOUNT_TYPES } from "../../data/mockData.js";
+import { localDateString } from "../../services/financial/format.js";
 import { isSavingsAccount, isSpendingAccount } from "../../services/financial/ledger.js";
 import { Button, Field, Input, Select } from "../ui/primitives.jsx";
 
-const EMPTY_ACCOUNT = { name: "", type: "ahorro", balance: "", creditLimit: "", statementDay: "", paymentDay: "", minimumPayment: "", rate: "" };
+const emptyAccount = () => ({ name: "", type: "ahorro", balance: "", openingDate: localDateString(), creditLimit: "", statementDay: "", paymentDay: "", minimumPayment: "", rate: "" });
 
 function initialForm(account) {
-  if (!account) return EMPTY_ACCOUNT;
+  if (!account) return emptyAccount();
   return {
     name: account.name || "",
     type: account.type || "ahorro",
@@ -33,6 +34,7 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
   const isEditing = Boolean(account);
   const isCard = form.type === "tarjeta_credito";
   const isSavings = isSavingsAccount(form);
+  const showOpeningDate = !isEditing && !isCard && !isSavings;
   const allowsNegative = isEditing && !isCard;
   // Al editar se conserva el tipo actual aunque ya no esté habilitado para cuentas nuevas.
   // Ahorros se elige solo al crear, y cuando ya hay una cuenta desde la cual traspasar.
@@ -63,8 +65,8 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
       dispatch({ type: "UPDATE_ACCOUNT_METADATA", payload: { id: account.id, ...payload } });
       if (!isSavings) dispatch({ type: "ADJUST_ACCOUNT_BALANCE", payload: { id: account.id, balance } });
     } else {
-      dispatch({ type: "CREATE_ACCOUNT", payload: { ...payload, requestId: requestId.current } });
-      setForm(EMPTY_ACCOUNT);
+      dispatch({ type: "CREATE_ACCOUNT", payload: { ...payload, openingDate: showOpeningDate ? form.openingDate : null, requestId: requestId.current } });
+      setForm(emptyAccount());
       // En la configuración inicial el formulario sigue abierto: la próxima cuenta es otra solicitud.
       requestId.current = newRequestId();
     }
@@ -80,9 +82,13 @@ export function AccountForm({ account = null, onSuccess, submitLabel }) {
           {typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
         </Select>
       </Field>
-      {isSavings ? <p className="rounded-lg bg-paper-raised px-3 py-2.5 text-sm text-ink-soft">{isEditing ? "El saldo de tus ahorros cambia solo con traspasos." : "Empieza en cero."} Para ahorrar, ve a Movimientos y haz un traspaso desde otra de tus cuentas. Este dinero no cuenta como disponible para gastar.</p> : <Field label={`${isCard ? "Saldo utilizado" : "Saldo actual"} (${state.profile.currency === "USD" ? "USD" : "Bs"})`}>
+      {isSavings ? <p className="rounded-lg bg-paper-raised px-3 py-2.5 text-sm text-ink-soft">{isEditing ? "El saldo de tus ahorros cambia solo con traspasos." : "Empieza en cero."} Para ahorrar, ve a Movimientos y haz un traspaso desde otra de tus cuentas. Este dinero no cuenta como disponible para gastar.</p> : <Field label={`${isCard ? "Saldo utilizado" : isEditing ? "Saldo actual" : "Saldo inicial"} (${state.profile.currency === "USD" ? "USD" : "Bs"})`}>
         <Input type="number" min={allowsNegative ? undefined : "0"} step="0.01" value={form.balance} onChange={(event) => setForm((current) => ({ ...current, balance: event.target.value }))} required />
       </Field>}
+      {showOpeningDate ? <div>
+        <Field label="Fecha del saldo inicial"><Input type="date" max={localDateString()} value={form.openingDate} onChange={(event) => setForm((current) => ({ ...current, openingDate: event.target.value }))} required /></Field>
+        <p className="mt-1.5 text-xs text-ink-soft">Es el dinero que tenías en la cuenta ese día. Se registra como ingreso con esa fecha.</p>
+      </div> : null}
       {isEditing && !isSavings ? <p className="text-xs text-ink-soft">Si cambias el saldo, se creará un ajuste visible en Movimientos para conservar el historial.</p> : null}
       {isCard ? (
         <div className="grid sm:grid-cols-2 gap-3 rounded border border-line p-3">

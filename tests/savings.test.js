@@ -54,14 +54,14 @@ test("el balance arranca con el saldo final del mes anterior", () => {
   const state = run(base(), move("sueldo-nov", "ingreso", 4000, "2026-11-28"), move("g-nov", "gasto", 1500, "2026-11-10"), move("g-dic", "gasto", 900, "2026-12-05"));
   const november = getBalanceWithCarryover(state, ...NOV);
   const december = getBalanceWithCarryover(state, ...DIC);
-  assert.deepEqual(november, { saldoAnterior: 1000, ingresos: 4000, gastos: 1500, aAhorros: 0, balance: 3500 });
+  assert.deepEqual(november, { saldoAnterior: 0, ingresos: 5000, gastos: 1500, aAhorros: 0, balance: 3500 });
   assert.deepEqual(december, { saldoAnterior: 3500, ingresos: 0, gastos: 900, aAhorros: 0, balance: 2600 });
   assert.equal(december.balance, balanceOf(state, "bisa"));
 });
 
-test("el saldo inicial de una cuenta creada este mes tampoco deja el balance en negativo", () => {
+test("el saldo inicial de una cuenta creada este mes cuenta como ingreso y el balance cuadra", () => {
   const state = run(buildEmptyState(), account("bisa", "ahorro", 1000, "2026-12-03T12:00:00Z"), move("g", "gasto", 200, "2026-12-05"));
-  assert.deepEqual(getBalanceWithCarryover(state, ...DIC), { saldoAnterior: 1000, ingresos: 0, gastos: 200, aAhorros: 0, balance: 800 });
+  assert.deepEqual(getBalanceWithCarryover(state, ...DIC), { saldoAnterior: 0, ingresos: 1000, gastos: 200, aAhorros: 0, balance: 800 });
 });
 
 test("ahorrar baja el balance del mes y el cierre coincide con el saldo anterior siguiente", () => {
