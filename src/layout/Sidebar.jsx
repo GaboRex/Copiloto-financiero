@@ -28,7 +28,7 @@ function Item({ to, label, icon: Icon, end, collapsed }) {
 
 // Oculto (`collapsed`), el menú queda como una franja de íconos: se puede seguir
 // navegando y el mismo botón lo vuelve a mostrar. La cuenta se ve al mostrarlo.
-export function Sidebar({ collapsed = false, onToggle }) {
+export function Sidebar({ collapsed = false, loading = false, onToggle }) {
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <aside id="menu-lateral" className={`hidden md:flex md:flex-col shrink-0 border-r border-line py-6 gap-6 sticky top-0 h-screen overflow-y-auto overflow-x-hidden motion-safe:transition-[width] motion-safe:duration-200 ${collapsed ? "w-[4.5rem] px-2" : "w-60 px-3"}`}>
@@ -54,7 +54,7 @@ export function Sidebar({ collapsed = false, onToggle }) {
         {SECONDARY_NAV.map((item) => (
           <Item key={item.to} {...item} collapsed={collapsed} />
         ))}
-        {collapsed ? null : <SidebarAccount />}
+        {collapsed ? null : <SidebarAccount loading={loading} />}
       </div>
     </aside>
   );

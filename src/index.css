@@ -101,7 +101,7 @@ body {
 
 /* Esqueleto de carga */
 .skeleton {
-  background: linear-gradient(90deg, rgb(var(--paper-raised)) 0%, rgb(var(--paper)) 50%, rgb(var(--paper-raised)) 100%);
+  background: linear-gradient(90deg, rgb(var(--paper-raised)) 0%, rgb(var(--paper-raised) / 0.4) 50%, rgb(var(--paper-raised)) 100%);
   background-size: 200% 100%;
   animation: cf-shimmer 1.6s linear infinite;
   border-radius: 6px;

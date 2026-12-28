@@ -6,6 +6,7 @@ import { CopilotBot } from "../components/brand/CopilotBot.jsx";
 import { answerQuestion } from "../services/financial/copilotEngine.js";
 import { buildCopilotSnapshot } from "../services/copilot/snapshot.js";
 import { aiSupported, appCalculationFor, askCopilotAI, readAiPreference, saveAiPreference } from "../services/copilot/aiClient.js";
+import { CHAT_HEIGHT } from "../layout/chatHeight.js";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 
@@ -17,10 +18,6 @@ const SUGERENCIAS = [
   "¿Cómo puedo llegar antes a mi objetivo?",
   "¿Qué deuda debería priorizar?",
 ];
-
-// Alto del chat: toda la pantalla menos la cabecera y la barra inferior (móvil)
-// o el margen de la página (escritorio), para que solo se desplacen los mensajes.
-const CHAT_HEIGHT = "h-[calc(100dvh-3.4rem-1.25rem-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-[calc(100dvh-4rem)]";
 
 export default function Copiloto() {
   const state = useFinanceState();
