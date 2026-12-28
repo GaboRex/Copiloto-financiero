@@ -10,6 +10,7 @@ import { SectionGuide } from "../components/SectionGuide.jsx";
 import { CopilotBot } from "../components/brand/CopilotBot.jsx";
 import { greeting } from "../layout/AppShell.jsx";
 import { MonthPaceCard } from "../components/finance/MonthPace.jsx";
+import { DollarRatesCard } from "../components/finance/DollarRates.jsx";
 import { getMonthPace } from "../services/financial/pace.js";
 import { isRealUserTransaction, isSpendingAccount } from "../services/financial/ledger.js";
 import { useCountUp } from "../hooks/useCountUp.js";
@@ -44,6 +45,7 @@ export default function Inicio() {
     {!hasAccounts ? <Card><p className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</p><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
     {hasAccounts && !readiness.firstMovements.complete ? <FirstMovementsCard progress={readiness.firstMovements} navigate={navigate} /> : null}
     {showSummary ? <MonthSnapshot state={state} readiness={readiness} /> : null}
+    <DollarRatesCard />
     {/* El resto, plegado: Inicio muestra lo esencial y los detalles quedan a un toque. */}
     {hasAccounts ? <section aria-label="Más detalles">
       <button type="button" onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails} aria-controls="inicio-detalles"

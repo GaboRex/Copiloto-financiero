@@ -123,6 +123,10 @@ La persona lo activa en el Copiloto (**Respuestas con IA**). La app arma un resu
 3. **Edge Functions → Deploy a new function → Via Editor:** nombre `copilot-chat`, con dos archivos: `index.ts` y `prompt.js` (de `supabase/functions/copilot-chat/`). Dejar **Verify JWT** activado. Con CLI: `npx supabase functions deploy copilot-chat`.
 4. **Edge Functions → Secrets:** `GEMINI_API_KEY`. Opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-lite-latest`, el más rápido; los modelos Flash "con razonamiento" pueden tardar demasiado), `COPILOT_DAILY_LIMIT` (por defecto 30) y `ALLOWED_ORIGINS` (p. ej. la URL de Vercel y `http://localhost:5173`).
 
+## Cotización del dólar
+
+La tarjeta **Dólar en bancos** de Inicio lee el CSV público de [dolar_tracking](https://mrdavid656.github.io/dolar_tracking/) (`src/services/market/dollarRates.js`), un proyecto independiente que publica dos lecturas al día. Se guarda la última lectura en el navegador, se renueva cada 30 minutos como máximo y, si la fuente falla, se sigue mostrando la guardada con su fecha. Los valores son informativos: no intervienen en saldos ni cálculos.
+
 ## Migración del navegador
 
 Después del primer acceso, la app detecta `copiloto-financiero:estado-financiero-v1`, excluye datos de demostración, normaliza el esquema y muestra un resumen. La importación usa una huella SHA-256 y un identificador estable; la función PostgreSQL rechaza la mezcla automática si ya existen datos remotos. La copia local nunca se elimina automáticamente.
