@@ -1,6 +1,7 @@
 import { calculateAvailableMoney, getDataQuality, getReserve, getReserveStatus, getTotalDebtBalance, projectCashFlow } from "./calculations.js";
 import { isSpendingAccount } from "./ledger.js";
 import { getSavingsPlans } from "./goals.js";
+import { fmtBs } from "./format.js";
 
 function round(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
@@ -29,7 +30,10 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
   const availableAfter = round(cash.available - price);
   const assetsAfter = round(cash.totalBalance - price);
   // La compra no toca las cuentas de Ahorros; lo anotado a mano está en el dinero de uso diario.
-  const reserveAfter = round(apart + Math.max(0, Math.min(noted, availableAfter)));
+  // Antes y después se miden igual: lo anotado solo respalda hasta donde alcanza el disponible.
+  const reserveWith = (available) => round(apart + Math.max(0, Math.min(noted, available)));
+  const reserveBefore = reserveWith(cash.available);
+  const reserveAfter = reserveWith(availableAfter);
   const reserveTarget = reserve.target;
   const reserveMonthsAfter = reserve.essentialMonthly > 0 ? reserveAfter / reserve.essentialMonthly : null;
   const commitmentsCovered = availableAfter >= 0;
@@ -44,7 +48,7 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
     assetsAfter,
     commitments: cash.committed,
     commitmentsCovered,
-    reserveBefore: reserve.current,
+    reserveBefore,
     reserveAfter,
     reserveTarget,
     reserveMonthsAfter,
@@ -62,11 +66,16 @@ export function evaluatePurchase(state, amount, referenceDate = new Date()) {
 
   if (reserveAfter < reserveTarget) {
     const severe = reserveAfter < reserveTarget * 0.5;
+    const currency = state.profile?.currency;
+    // Si la reserva ya estaba corta, la compra no es la causa: se dice tal cual.
+    const alreadyShort = reserveBefore < reserveTarget
+      ? `Tu reserva ya está ${fmtBs(reserveTarget - reserveBefore, currency)} por debajo del mínimo${reserveAfter < reserveBefore ? ` y esta compra la bajaría a ${fmtBs(reserveAfter, currency)}` : ". Esta compra no la toca, pero conviene completarla primero"}.`
+      : null;
     return {
       ...common,
       verdict: severe ? "no" : "precaucion",
       label: severe ? "No recomendable" : "Conviene esperar",
-      explanation: severe ? "La compra consumiría más de la mitad de la reserva mínima que necesitas conservar." : "La compra dejaría tu reserva por debajo del mínimo configurado.",
+      explanation: alreadyShort || (severe ? "La compra consumiría más de la mitad de la reserva mínima que necesitas conservar." : "La compra dejaría tu reserva por debajo del mínimo configurado."),
     };
   }
 

@@ -39,6 +39,15 @@ function monthlyIncome(state, monthStart, today) {
   return Math.max(recurring || expected, received);
 }
 
+// La categoría en la que más se fue el gasto del día a día, para saber por dónde empezar.
+function getTopCategory(expenses, categories = []) {
+  const totals = new Map();
+  expenses.forEach(({ category, amount }) => totals.set(category, (totals.get(category) || 0) + Number(amount || 0)));
+  const [id, total] = [...totals].sort((a, b) => b[1] - a[1])[0] || [];
+  const name = categories.find((category) => category.id === id)?.name;
+  return name && total > 0 ? { id, name, total: round(total) } : null;
+}
+
 export function getMonthPace(state, referenceDate = new Date()) {
   if (!(state.accounts || []).some(isSpendingAccount)) return { available: false };
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
@@ -48,9 +57,9 @@ export function getMonthPace(state, referenceDate = new Date()) {
   const day = today.getDate();
   const daysLeft = daysInMonth - day + 1; // incluye hoy
 
-  const spent = round((state.transactions || [])
-    .filter((transaction) => isDayToDayExpense(transaction, state.recurringExpenses || []) && sameMonthDay(transaction.date, monthStart, today))
-    .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0));
+  const expenses = (state.transactions || [])
+    .filter((transaction) => isDayToDayExpense(transaction, state.recurringExpenses || []) && sameMonthDay(transaction.date, monthStart, today));
+  const spent = round(expenses.reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0));
 
   // Lo que de verdad puedes gastar: lo ya gastado + saldo actual + ingresos que aún
   // faltan cobrar este mes − pagos fijos que quedan hasta fin de mes.
@@ -95,6 +104,8 @@ export function getMonthPace(state, referenceDate = new Date()) {
     available: true,
     source, capped, requested, plan, spent, expected, remaining, perDay, idealPerDay, margin, projected,
     day, daysInMonth, daysLeft, trendReliable, status,
+    excess: round(Math.max(0, spent - plan)),
+    topCategory: getTopCategory(expenses, state.categories),
     progress: plan > 0 ? Math.min(1, spent / plan) : 1,
     expectedProgress: day / daysInMonth,
   };

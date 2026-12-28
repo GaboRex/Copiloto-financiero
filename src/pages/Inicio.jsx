@@ -18,7 +18,7 @@ import { BudgetsOverview } from "../components/budgets/BudgetsPanel.jsx";
 import { RemindersStack } from "../components/reminders/RemindersStack.jsx";
 import { InstallAppCard } from "../components/pwa/InstallApp.jsx";
 import { NotificationPrompt } from "../components/pwa/NotificationsPanel.jsx";
-import { calculateAvailableMoney, calculateFinancialHealth, getBalanceWithCarryover, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
+import { calculateAvailableMoney, calculateFinancialHealth, getBalanceWithCarryover, getReserve, getUpcomingCommitments, hasFinancialData } from "../services/financial/calculations.js";
 import { getFinancialDataReadiness } from "../services/financial/readiness.js";
 import { getMainInsight } from "../services/financial/insights.js";
 import { fmtBs, fmtPct, fmtRango, localDateString, parseDate } from "../services/financial/format.js";
@@ -115,6 +115,8 @@ function AvailableHero({ state, navigate, onPurchase }) {
   const { totalBalance, committed, available } = calculateAvailableMoney(state);
   const currency = state.profile.currency;
   const animatedAvailable = useCountUp(available);
+  // Los ahorros anotados a mano no están en una cuenta aparte: siguen dentro del disponible.
+  const notedSavings = Math.min(getReserve(state).noted, Math.max(0, available));
   return <section aria-labelledby="available-title" className="relative overflow-hidden rounded-2xl bg-brand text-on-brand p-5 md:p-7 shadow-card">
     {/* Decoración: halos y anillos suaves. */}
     <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-on-brand/[0.06] blur-2xl" />
@@ -126,7 +128,7 @@ function AvailableHero({ state, navigate, onPurchase }) {
       <button onClick={() => navigate("/cuentas")} aria-label="Ver y editar cuentas" className={`-mt-2 -mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[40px] text-sm text-on-brand/80 hover:text-on-brand hover:bg-on-brand/10 ${heroRing}`}>Cuentas<ChevronRight size={16} aria-hidden="true" /></button>
     </div>
     <p className={`relative font-display text-[2.6rem] leading-tight md:text-6xl font-semibold tabular-nums mt-1 ${available < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(animatedAvailable, currency)}</p>
-    <p className="relative mt-1 text-sm text-on-brand/80 tabular-nums"><span className="whitespace-nowrap">de {fmtBs(totalBalance, currency)} en cuentas</span> · <span className="whitespace-nowrap">{fmtBs(committed, currency)} comprometido en 30 días</span></p>
+    <p className="relative mt-1 text-sm text-on-brand/80 tabular-nums"><span className="whitespace-nowrap">de {fmtBs(totalBalance, currency)} en cuentas</span> · <span className="whitespace-nowrap">{fmtBs(committed, currency)} comprometido en 30 días</span>{notedSavings > 0 ? <> · <span>incluye {fmtBs(notedSavings, currency)} que anotaste como ahorro</span></> : null}</p>
     <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`relative mt-5 w-full min-h-[52px] rounded-xl bg-honey text-on-honey text-base font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-honey/90 active:scale-[0.98] ${heroRing}`}><Plus size={19} aria-hidden="true" />Registrar movimiento</button>
     <button onClick={onPurchase} className={`relative mt-2 -mx-2 w-[calc(100%+1rem)] inline-flex items-center gap-2.5 rounded-lg px-2 min-h-[44px] text-left text-sm transition hover:bg-on-brand/10 ${heroRing}`}>
       <ShoppingBag size={17} aria-hidden="true" className="shrink-0 text-honey" />
@@ -136,7 +138,7 @@ function AvailableHero({ state, navigate, onPurchase }) {
   </section>;
 }
 
-// Tres cifras del mes, con variación frente al mismo tramo del mes anterior.
+// Tres cifras del mes (lista en pantallas angostas, para no partir montos), con variación frente al mismo tramo del mes anterior.
 function MonthSnapshot({ state, readiness }) {
   const month = readiness.latestMonth;
   const comparison = readiness.comparison?.available ? readiness.comparison : null;
@@ -152,16 +154,16 @@ function MonthSnapshot({ state, readiness }) {
   ];
   return <section aria-label={`Resumen de ${monthName}`}>
     <div className="flex items-baseline justify-between gap-2 mb-2.5"><h2 className="font-display font-semibold text-lg first-letter:uppercase">{monthName}</h2>{comparison ? <span className="text-xs text-ink-soft">vs. {fmtRango(comparison.previous.start, comparison.previous.end)}</span> : null}</div>
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+    <div className="rounded-xl border border-line divide-y divide-line lg:grid lg:grid-cols-3 lg:gap-3 lg:border-0 lg:divide-y-0">
       {tiles.map((tile) => {
         // La variación de ingresos no cuenta saldos iniciales: no son un ingreso habitual.
         const change = tile.previous ? ((tile.habitual ?? tile.value) - tile.previous) / Math.abs(tile.previous) : null;
         const good = change == null ? null : (change >= 0) === tile.goodWhenUp;
-        return <div key={tile.key} className="rounded-xl border border-line bg-paper p-3 sm:p-4 transition duration-200 hover:shadow-card">
-          <span className={`grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full ${tile.tone}`}><tile.icon size={15} aria-hidden="true" /></span>
-          <p className="text-xs text-ink-soft mt-2">{tile.label}</p>
-          <p className="font-display font-semibold tabular-nums text-sm sm:text-xl leading-tight mt-0.5 break-words">{fmtBs(tile.value, currency)}</p>
-          {change != null && Number.isFinite(change) && Math.abs(change) >= 0.005 ? <p className={`text-xs mt-1 font-medium tabular-nums ${good ? "text-teal" : "text-brick"}`}>{change >= 0 ? "↑" : "↓"} {fmtPct(Math.abs(change))}</p> : null}
+        return <div key={tile.key} className="flex items-center gap-3 px-3.5 py-2.5 lg:block lg:rounded-xl lg:!border lg:border-line lg:bg-paper lg:p-4">
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${tile.tone}`}><tile.icon size={15} aria-hidden="true" /></span>
+          <p className="text-sm lg:text-xs text-ink-soft lg:mt-2">{tile.label}</p>
+          <p className="font-display font-semibold tabular-nums text-base lg:text-xl leading-tight whitespace-nowrap ml-auto lg:ml-0 lg:mt-0.5 order-last lg:order-none">{fmtBs(tile.value, currency)}</p>
+          {change != null && Number.isFinite(change) && Math.abs(change) >= 0.005 ? <p className={`text-xs lg:mt-1 font-medium whitespace-nowrap tabular-nums ${good ? "text-teal" : "text-brick"}`}>{change >= 0 ? "↑" : "↓"} {fmtPct(Math.abs(change))}</p> : null}
         </div>;
       })}
     </div>
