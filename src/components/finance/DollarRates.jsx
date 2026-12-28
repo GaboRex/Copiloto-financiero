@@ -6,8 +6,8 @@ import { fmtBs } from "../../services/financial/format.js";
 import { Button } from "../ui/primitives.jsx";
 
 // Cotización del dólar: primero dónde conviene comprar y vender; la tabla de
-// todos los bancos queda a un toque.
-export function DollarRatesCard() {
+// todos los bancos queda a un toque. `aside`: va en la columna angosta de desktop.
+export function DollarRatesCard({ aside = false }) {
   const { rates, status, refresh } = useDollarRates();
   const [open, setOpen] = useState(false);
 
@@ -16,7 +16,7 @@ export function DollarRatesCard() {
       <h2 id="dollar-title" className="flex items-center gap-2 font-display text-lg font-semibold"><CircleDollarSign size={18} aria-hidden="true" className="text-teal" />Dólar en bancos</h2>
       {rates ? <p className={`text-xs tabular-nums ${isStale(rates.at) ? "font-medium text-ochre-ink" : "text-ink-soft"}`}>{isStale(rates.at) ? "Sin datos nuevos desde: " : "Actualizado "}{fmtReading(rates.at)}</p> : null}
     </div>
-    {rates ? <RatesBody rates={rates} open={open} onToggle={() => setOpen(!open)} />
+    {rates ? <RatesBody aside={aside} rates={rates} open={open} onToggle={() => setOpen(!open)} />
       : status === "error" ? <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-soft">No pudimos traer la cotización. Revisa tu conexión e inténtalo de nuevo.</p>
         <Button size="sm" variant="secondary" onClick={refresh}>Reintentar</Button>
@@ -25,10 +25,10 @@ export function DollarRatesCard() {
   </section>;
 }
 
-function RatesBody({ rates, open, onToggle }) {
+function RatesBody({ aside, rates, open, onToggle }) {
   const { toBuy, toSell } = bestRates(rates.banks);
   return <>
-    <dl className="mt-3 md:grid md:grid-cols-2 md:gap-x-8">
+    <dl className={`mt-3 md:grid md:grid-cols-2 md:gap-x-8 ${aside ? "xl:block" : ""}`}>
       <BestRow label="Más barato para comprar" best={toBuy} main />
       <BestRow label="Donde más te pagan si vendes" best={toSell} />
     </dl>
