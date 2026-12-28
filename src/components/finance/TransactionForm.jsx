@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
+import { useDollar, useFinanceDispatch, useLedgerState } from "../../context/FinanceContext.jsx";
+import { baseCurrency, convertAmount, isDollarAccount } from "../../services/financial/currency.js";
 import { fmtBs, localDateString } from "../../services/financial/format.js";
 import { getOverdraft, isSavingsAccount } from "../../services/financial/ledger.js";
 import { Button, Field, Input, Select } from "../ui/primitives.jsx";
@@ -34,7 +35,9 @@ function buildInitialForm(state, type, transaction, budgetId = null, budgetItemI
   };
   // Un gasto de presupuesto sale, por defecto, de la cuenta elegida para ese presupuesto.
   const budgetAccount = (state.budgets || []).find((budget) => budget.id === budgetId)?.accountId;
-  const accounts = movementAccounts(state);
+  // Los montos sugeridos están en la moneda principal: se proponen con una cuenta en esa moneda.
+  const everyAccount = movementAccounts(state);
+  const accounts = prefill?.amount != null ? everyAccount.filter((account) => !isDollarAccount(account, baseCurrency(state))) : everyAccount;
   const base = { description: "", amount: "", date: localDateString(), category: "", accountId: (accounts.some((account) => account.id === budgetAccount) && budgetAccount) || accounts[0]?.id || "", paymentMethod: "", type, budgetId, budgetItemId, recurringId: null };
   if (!prefill) return base;
   // Valores sugeridos (p. ej. desde un recordatorio): solo se usan si son válidos.
@@ -64,11 +67,17 @@ function BudgetSelect({ budgets, value, onChange }) {
 }
 
 export function TransactionForm({ initialType = "gasto", lockType = false, transaction = null, onSuccess, submitLabel, initialBudgetId = null, initialBudgetItemId = null, prefill = null }) {
-  const state = useFinanceState();
+  const state = useLedgerState();
+  const dollar = useDollar();
   const dispatch = useFinanceDispatch();
   const [form, setForm] = useState(() => buildInitialForm(state, initialType, transaction, initialBudgetId, initialBudgetItemId, prefill));
   const editing = Boolean(transaction);
   const accounts = movementAccounts(state);
+  const main = baseCurrency(state);
+  const currency = isDollarAccount(accounts.find((account) => account.id === form.accountId), main) ? "USD" : main;
+  const typedAmount = Number(String(form.amount).replace(",", "."));
+  const sameAccount = editing && transaction.accountId === form.accountId && transaction.baseAmount > 0;
+  const equivalent = currency !== main && typedAmount > 0 ? convertAmount(typedAmount, "USD", main, sameAccount ? transaction.baseAmount / transaction.amount : dollar.rate) : null;
   const [error, setError] = useState("");
   const availableCategories = orderedCategories(state, form.type);
   const selectableBudgets = (state.budgets || []).filter((budget) => budget.status !== "closed" || budget.id === form.budgetId);
@@ -96,7 +105,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
     setError("");
     const overdraft = getOverdraft(state.accounts, { type: form.type, accountId: form.accountId, amount: movementAmount }, transaction);
     if (overdraft) {
-      const money = (value) => fmtBs(value, state.profile.currency);
+      const money = (value) => fmtBs(value, currency);
       if (!window.confirm(`“${overdraft.account.name}” tiene ${money(overdraft.current)}. Si guardas este movimiento, su saldo quedará en negativo: ${money(overdraft.after)}. ¿Guardar de todas formas?`)) return;
     }
     // Sin descripción, el movimiento se llama como su categoría.
@@ -107,7 +116,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
       const id = newId();
       dispatch({ type: "ADD_TRANSACTION", payload: { ...form, id, description, amount: movementAmount, recurringId: form.recurringId || null } });
       showToast({
-        text: `${form.type === "ingreso" ? "Ingreso" : "Gasto"} de ${fmtBs(movementAmount, state.profile.currency)} en ${category.name} guardado`,
+        text: `${form.type === "ingreso" ? "Ingreso" : "Gasto"} de ${fmtBs(movementAmount, currency)} en ${category.name} guardado`,
         actionLabel: "Deshacer",
         onAction: () => dispatch({ type: "DELETE_TRANSACTION", payload: id }),
       });
@@ -116,7 +125,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
     onSuccess?.(form.type);
   }
 
-  const currencyLabel = state.profile.currency === "USD" ? "USD" : "Bs";
+  const currencyLabel = currency === "USD" ? "USD" : "Bs";
   if (accounts.length === 0) return <div className="rounded border border-dashed border-line bg-paper-raised p-4 text-sm text-ink-soft">Añade una cuenta antes de registrar un movimiento.</div>;
 
   const typeButton = (type, label) => <button type="button" aria-pressed={form.type === type} onClick={() => changeType(type)}
@@ -129,6 +138,7 @@ export function TransactionForm({ initialType = "gasto", lockType = false, trans
         <Input data-autofocus type="text" inputMode="decimal" autoComplete="off" value={form.amount} placeholder="0,00"
           onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value.replace(/[^\d.,]/g, "") }))}
           className="font-display !text-3xl font-semibold tabular-nums !min-h-[56px]" />
+        {equivalent ? <span className="text-xs text-ink-soft tabular-nums">Equivale a {fmtBs(equivalent, main)}, y así suma en tus totales.</span> : null}
       </Field>
       <fieldset>
         <legend className="mb-1.5 text-xs text-ink-soft">Categoría</legend>

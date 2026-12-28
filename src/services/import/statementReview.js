@@ -1,5 +1,6 @@
 // Prepara la revisión de un extracto: qué ya está registrado, qué es un traspaso
 // entre cuentas propias y qué categoría sugerir. Nada se guarda hasta confirmar.
+import { baseCurrency, isDollarAccount } from "../financial/currency.js";
 import { getTransactionBalanceDelta, isAssetAccount, isSpendingAccount } from "../financial/ledger.js";
 import { daysBetweenInclusive } from "../financial/format.js";
 
@@ -84,7 +85,7 @@ export function reviewStatement(state, statement, accountId, knownAccounts = {})
 
   const items = rows.map(({ row, id }) => {
     const type = row.amount > 0 ? "ingreso" : "gasto";
-    const other = row.counterpartAccounts.map((number) => knownAccounts[fingerprint(number)]).find((candidate) => candidate && candidate !== accountId && state.accounts.some((account) => account.id === candidate && isAssetAccount(account)));
+    const other = row.counterpartAccounts.map((number) => knownAccounts[fingerprint(number)]).find((candidate) => candidate && candidate !== accountId && state.accounts.some((account) => account.id === candidate && isAssetAccount(account) && !isDollarAccount(account, baseCurrency(state))));
     const match = matches.get(id);
     const status = exact(id) || match ? "registered" : baseline && row.date < baseline ? "before_baseline" : "new";
     const { category, learned } = suggestCategory(state, row, type);
@@ -106,9 +107,10 @@ export function bankBalanceToday(state, accountId, statement) {
   return money(statement.closingBalance + later.reduce((sum, tx) => sum + getTransactionBalanceDelta(tx), 0));
 }
 
-// Cuentas con las que puede haber un traspaso: de una tarjeta de crédito no entra dinero.
+// Cuentas con las que puede haber un traspaso: de una tarjeta de crédito no entra dinero, y con
+// una cuenta en dólares falta saber cuánto llegó (se hace desde Movimientos).
 export function transferOptions(state, accountId, type) {
-  return state.accounts.filter((account) => account.id !== accountId && (type === "gasto" || isAssetAccount(account)));
+  return state.accounts.filter((account) => account.id !== accountId && !isDollarAccount(account, baseCurrency(state)) && (type === "gasto" || isAssetAccount(account)));
 }
 
 export function buildStatementTransactions(state, { accountId, items = [] }) {
@@ -161,7 +163,7 @@ export function rememberAccounts(statement, accountId, items, storage = globalTh
 }
 
 export function importableAccounts(state) {
-  return state.accounts.filter((account) => isSpendingAccount(account) && account.currency !== "USD");
+  return state.accounts.filter((account) => isSpendingAccount(account) && !isDollarAccount(account, baseCurrency(state)));
 }
 
 // Cuenta recordada o, si no, la única cuyo nombre menciona al banco.

@@ -59,7 +59,7 @@ Los datos se guardan solo en ese navegador. Sirve para trabajar la UI sin creden
    2. `supabase/migrations/202611200001_incremental_sync.sql`
    3. `supabase/migrations/202611270001_budgets.sql` (presupuestos por proyecto o evento)
    4. `supabase/migrations/202611280001_push_notifications.sql` (notificaciones push)
-   5. El resto de `supabase/migrations`, en orden de fecha. `202612220001_savings_accounts.sql` habilita las cuentas de Ahorros y `202612240001_savings_plans.sql` asocia planes de ahorro a esas cuentas y `202612240002_analysis_preferences.sql` guarda qué gráficos de Análisis oculta cada usuario; cada una debe aplicarse antes de publicar su versión de la app.
+   5. El resto de `supabase/migrations`, en orden de fecha. `202612220001_savings_accounts.sql` habilita las cuentas de Ahorros y `202612240001_savings_plans.sql` asocia planes de ahorro a esas cuentas y `202612240002_analysis_preferences.sql` guarda qué gráficos de Análisis oculta cada usuario; `202612280001_dollar_accounts.sql` habilita las cuentas en dólares; cada una debe aplicarse antes de publicar su versión de la app.
 
    Alternativa con CLI (no necesita Docker): `npx supabase login`, `npx supabase link --project-ref <ref>` y `npx supabase db push`.
 3. En **Project Settings > API** copiar la *Project URL* y la clave *anon public*.
@@ -125,7 +125,17 @@ La persona lo activa en el Copiloto (**Respuestas con IA**). La app arma un resu
 
 ## Cotización del dólar
 
-La tarjeta **Dólar en bancos** de Inicio lee el CSV público de [dolar_tracking](https://mrdavid656.github.io/dolar_tracking/) (`src/services/market/dollarRates.js`), un proyecto independiente que publica dos lecturas al día. Se guarda la última lectura en el navegador, se renueva cada 30 minutos como máximo y, si la fuente falla, se sigue mostrando la guardada con su fecha. Los valores son informativos: no intervienen en saldos ni cálculos.
+La tarjeta **Dólar en bancos** de Inicio lee el CSV público de [dolar_tracking](https://mrdavid656.github.io/dolar_tracking/) (`src/services/market/dollarRates.js`), un proyecto independiente que publica dos lecturas al día. Se guarda la última lectura en el navegador, se renueva cada 30 minutos como máximo y, si la fuente falla, se sigue mostrando la guardada con su fecha. El valor de compra del banco del medio (mediana) es el cambio con que se valoran las cuentas en dólares.
+
+## Cuentas en dólares
+
+Con el boliviano como moneda principal, una cuenta de uso diario o de Ahorros puede llevarse en dólares. `src/services/financial/currency.js` concentra las reglas:
+
+- El libro guarda la cuenta y sus movimientos en dólares. `useLedgerState()` da esos datos a los formularios; `useFinanceState()` da la vista en bolivianos que usan todos los cálculos.
+- El saldo se valora cada día con la cotización. Cada movimiento conserva su valor del día en que se registró (`baseAmount`), para que los gastos pasados no cambien.
+- Un traspaso entre bolivianos y dólares registra dos montos: lo que salió y lo que llegó.
+- Sin cotización se usa el último cambio registrado en el libro; si tampoco hay, la cuenta no suma y la app lo avisa.
+- Requiere `supabase/migrations/202612280001_dollar_accounts.sql` antes de publicar.
 
 ## Migración del navegador
 

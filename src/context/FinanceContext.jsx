@@ -1,6 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { buildEmptyState } from "../data/mockData.js";
 import { financeReducer } from "./financeReducer.js";
+import { currentDollarRates, useDollarRates } from "../hooks/useDollarRates.js";
+import { getDollarAccounts, lastLedgerRate, toBaseState } from "../services/financial/currency.js";
+import { buyRateDaysAgo, typicalRates } from "../services/market/dollarRates.js";
 import { migrateState } from "../services/migrations.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { createFinanceRepository } from "../repositories/factory.js";
@@ -9,6 +12,8 @@ import { applyWithRebase } from "../repositories/applyWithRebase.js";
 import { clearImportedLocalData, createLocalBackup, fingerprintState, inspectLocalMigration, migrationId, removeMigratedLocalData } from "../services/import/localMigration.js";
 
 const FinanceStateContext = createContext(null);
+const LedgerStateContext = createContext(null);
+const DollarContext = createContext(null);
 const FinanceDispatchContext = createContext(null);
 const FinanceMetaContext = createContext(null);
 
@@ -87,7 +92,9 @@ export function FinanceProvider({ children }) {
     };
   }, [auth.user?.id, auth.guest]);
 
-  const dispatch = useCallback((action) => {
+  const dispatch = useCallback((request) => {
+    const usdRate = currentDollarRates()?.buy ?? lastLedgerRate(stateRef.current);
+    const action = { ...request, meta: { ...request.meta, usdRate } };
     const mutation = async () => {
       const repository = repositoryRef.current;
       if (!repository) return;
@@ -143,20 +150,49 @@ export function FinanceProvider({ children }) {
     }
   }, [migration.state]);
 
+  // Con cuentas en dólares, la app calcula sobre una vista en bolivianos al cambio de hoy.
+  const { rates, status: ratesStatus } = useDollarRates(getDollarAccounts(state).length > 0);
+  const dollar = useMemo(() => {
+    const typical = typicalRates(rates?.banks);
+    return { rate: typical?.buy ?? lastLedgerRate(state), sell: typical?.sell ?? null, at: typical ? rates.at : null, weekAgo: buyRateDaysAgo(rates, 7), status: ratesStatus };
+  }, [rates, ratesStatus, state]);
+  const valued = useMemo(() => toBaseState(state, dollar.rate), [state, dollar.rate]);
+
   const meta = useMemo(() => ({ status, message, migration, importLocal, dismissMigration: () => setMigration((current) => ({ ...current, status: "dismissed" })), removeLocalCopy: () => { removeMigratedLocalData(migration.backupKey); setMigration((current) => ({ ...current, status: "dismissed", available: false })); }, clearMessage: () => setMessage("") }), [status, message, migration, importLocal]);
 
   return (
-    <FinanceStateContext.Provider value={state}>
-      <FinanceDispatchContext.Provider value={dispatch}>
-        <FinanceMetaContext.Provider value={meta}>{children}</FinanceMetaContext.Provider>
-      </FinanceDispatchContext.Provider>
+    <FinanceStateContext.Provider value={valued}>
+      <LedgerStateContext.Provider value={state}>
+        <DollarContext.Provider value={dollar}>
+          <FinanceDispatchContext.Provider value={dispatch}>
+            <FinanceMetaContext.Provider value={meta}>{children}</FinanceMetaContext.Provider>
+          </FinanceDispatchContext.Provider>
+        </DollarContext.Provider>
+      </LedgerStateContext.Provider>
     </FinanceStateContext.Provider>
   );
 }
 
+// Para calcular y mostrar: todo en la moneda principal. En las cuentas en dólares, el monto
+// original queda en `nativeBalance` y `nativeAmount`.
 export function useFinanceState() {
   const ctx = useContext(FinanceStateContext);
   if (!ctx) throw new Error("useFinanceState debe usarse dentro de <FinanceProvider>");
+  return ctx;
+}
+
+// Para formularios que editan: cada cuenta y movimiento en su propia moneda.
+export function useLedgerState() {
+  const ctx = useContext(LedgerStateContext);
+  if (!ctx) throw new Error("useLedgerState debe usarse dentro de <FinanceProvider>");
+  return ctx;
+}
+
+// Cambio con que se valoran los dólares: { rate, sell, at, weekAgo, status }. `at` es null si
+// no hay cotización y se usa el último cambio registrado en el libro.
+export function useDollar() {
+  const ctx = useContext(DollarContext);
+  if (!ctx) throw new Error("useDollar debe usarse dentro de <FinanceProvider>");
   return ctx;
 }
 

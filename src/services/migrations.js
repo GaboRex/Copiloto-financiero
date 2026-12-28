@@ -1,5 +1,6 @@
 import { buildEmptyState } from "../data/mockData.js";
 import { sanitizeHiddenAnalysisCards } from "./financial/analysisCards.js";
+import { baseCurrency, normalizeAccountCurrency } from "./financial/currency.js";
 import { buildCategories, sanitizeCustomCategories, sanitizeRemovedCategoryIds } from "./financial/categories.js";
 
 export const CURRENT_SCHEMA_VERSION = 2;
@@ -23,14 +24,14 @@ export function migrateState(savedState) {
     recurringId: null,
     ...transaction,
   }));
-  const accounts = (savedState.accounts || []).map((account) => ({
+  const accounts = (savedState.accounts || []).map((account) => normalizeAccountCurrency({
     creditLimit: null,
     statementDay: null,
     paymentDay: null,
     minimumPayment: null,
     rate: null,
     ...account,
-  }));
+  }, baseCurrency(savedState)));
   const recurringExpenses = (savedState.recurringExpenses || []).map((item) => ({
     frequency: "mensual",
     nextDate: null,

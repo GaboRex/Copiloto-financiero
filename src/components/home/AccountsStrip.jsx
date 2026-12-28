@@ -29,8 +29,8 @@ export function AccountsStrip({ accounts, currency }) {
               <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone}`}><Icon size={14} /></span>
               <span className="min-w-0 truncate text-sm">{account.name}</span>
             </span>
-            <span className="mt-2 text-xs text-ink-soft">{!card && balance < 0 ? "En negativo" : note}</span>
-            <span className={`whitespace-nowrap font-display text-base font-semibold tabular-nums ${!card && balance < 0 ? "text-brick" : ""}`}>{fmtBs(balance, currency)}</span>
+            <span className="mt-2 text-xs text-ink-soft">{!card && balance < 0 ? "En negativo" : account.nativeBalance > 0 && balance > 0 ? `${note} · ${fmtBs(balance, currency)}` : note}</span>
+            <span className={`whitespace-nowrap font-display text-base font-semibold tabular-nums ${!card && balance < 0 ? "text-brick" : ""}`}>{account.nativeBalance != null ? fmtBs(account.nativeBalance, "USD") : fmtBs(balance, currency)}</span>
           </Link>
         </li>;
       })}

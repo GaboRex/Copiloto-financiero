@@ -5,6 +5,7 @@ import { getLinkableAccounts, getSavingsPlans } from "../services/financial/goal
 import { buildStatementTransactions } from "../services/import/statementReview.js";
 import { buildEmptyState, buildDemoState } from "../data/mockData.js";
 import { buildAccountCreation, buildTransfer, getTransactionBalanceDelta, isAssetAccount, isSavingsAccount, isSpendingAccount } from "../services/financial/ledger.js";
+import { getDollarAccounts, isDollarAccount, rebaseAmount, stampBaseAmounts } from "../services/financial/currency.js";
 import { localDateString } from "../services/financial/format.js";
 import { sanitizeBudget, sanitizeBudgetLink } from "../services/financial/budgets.js";
 import { buildCategories, categoryUsage, CATEGORY_NAME_MAX, isDefaultCategory, nextCustomColor, normalizeCategoryName } from "../services/financial/categories.js";
@@ -39,7 +40,22 @@ function withValidAccount(budget, accounts = []) {
   return valid ? budget : { ...budget, accountId: null };
 }
 
+// Con cuentas en dólares la moneda principal no cambia: sus saldos dejarían de tener sentido.
+// Sin ellas, todas las cuentas pasan a la nueva moneda conservando su número.
+function withProfile(state, changes) {
+  const profile = { ...state.profile, ...changes };
+  if (profile.currency === state.profile?.currency) return { ...state, profile };
+  if (getDollarAccounts(state).length) return { ...state, profile: { ...profile, currency: state.profile.currency } };
+  return { ...state, profile, accounts: (state.accounts || []).map((account) => ({ ...account, currency: profile.currency })) };
+}
+
+// `action.meta.usdRate`: cotización al momento de la acción. Viaja en la acción para que
+// reaplicarla tras un conflicto dé el mismo resultado.
 export function financeReducer(state, action) {
+  return stampBaseAmounts(state, reduce(state, action), action.meta?.usdRate);
+}
+
+function reduce(state, action) {
   switch (action.type) {
     case "LOAD_STATE":
       return action.payload;
@@ -83,17 +99,17 @@ export function financeReducer(state, action) {
     // Completa el onboarding: guarda el perfil ingresado y marca
     // onboardingCompleted en true. A partir de aquí la app entra directo.
     case "COMPLETE_ONBOARDING":
-      return { ...state, profile: { ...state.profile, ...action.payload, onboardingCompleted: true } };
+      return withProfile(state, { ...action.payload, onboardingCompleted: true });
 
     // Edición posterior del perfil desde Configuración (no toca los datos
     // financieros, ni el flag de onboarding salvo que se lo pase explícito).
     case "UPDATE_PROFILE":
-      return { ...state, profile: { ...state.profile, ...action.payload } };
+      return withProfile(state, action.payload);
 
     case "UPDATE_PROFILE_AND_CURRENCY":
+      if (getDollarAccounts(state).length) return state;
       return {
-        ...state,
-        profile: { ...state.profile, ...action.payload.profile, currency: action.payload.currency },
+        ...withProfile(state, { ...action.payload.profile, currency: action.payload.currency }),
         currencyHistory: [...(state.currencyHistory || []), {
           from: state.profile.currency,
           to: action.payload.currency,
@@ -103,9 +119,9 @@ export function financeReducer(state, action) {
       };
 
     case "CHANGE_CURRENCY_WITHOUT_CONVERSION":
+      if (getDollarAccounts(state).length) return state;
       return {
-        ...state,
-        profile: { ...state.profile, currency: action.payload.currency },
+        ...withProfile(state, { currency: action.payload.currency }),
         currencyHistory: [...(state.currencyHistory || []), {
           from: state.profile.currency,
           to: action.payload.currency,
@@ -215,13 +231,13 @@ export function financeReducer(state, action) {
       if (!legs.length) return state;
       let next = state;
       for (const leg of legs) {
-        const transfer = buildTransfer(leg, next.accounts, uid, leg.createdAt || new Date());
+        const transfer = buildTransfer(leg, next.accounts, uid, leg.createdAt || new Date(), next.profile?.currency);
         if (!transfer) return state;
         next = {
           ...next,
           accounts: next.accounts.map((account) => account.id === transfer.source.id
             ? { ...account, balance: money(account.balance - transfer.amount) }
-            : account.id === transfer.destination.id ? { ...account, balance: money(account.balance + transfer.amount) } : account),
+            : account.id === transfer.destination.id ? { ...account, balance: money(account.balance + transfer.received) } : account),
           transactions: [transfer.incoming, transfer.outgoing, ...next.transactions],
         };
       }
@@ -258,7 +274,7 @@ export function financeReducer(state, action) {
     case "UPDATE_TRANSACTION": {
       const prev = state.transactions.find((t) => t.id === action.payload.id);
       if (!prev || prev.generated) return state;
-      const next = { ...prev, ...action.payload, amount: money(action.payload.amount ?? prev.amount), linkedAccountId: action.payload.accountId ?? prev.accountId };
+      const next = rebaseAmount(prev, { ...prev, ...action.payload, amount: money(action.payload.amount ?? prev.amount), linkedAccountId: action.payload.accountId ?? prev.accountId });
       // En ingresos y gastos el efecto en el saldo se deriva del tipo y el monto;
       // un balanceDelta heredado dejaría el saldo desactualizado tras editar el monto.
       if (next.type === "ingreso" || next.type === "gasto") delete next.balanceDelta;
@@ -308,7 +324,8 @@ export function financeReducer(state, action) {
         ...state,
         accounts: state.accounts.map((a) => {
           if (a.id !== action.payload.id) return a;
-          const next = { ...a, ...action.payload, balance: a.balance };
+          // La moneda se elige al crear: cambiarla después alteraría el valor de su historial.
+          const next = { ...a, ...action.payload, balance: a.balance, currency: a.currency };
           // Una cuenta no se convierte en Ahorros (ni al revés): su historial no cumpliría la regla.
           return isSavingsAccount(next) === isSavingsAccount(a) ? next : { ...next, type: a.type };
         }),
@@ -441,7 +458,7 @@ export function financeReducer(state, action) {
     case "PAY_DEBT": {
       const debt = state.debts.find((d) => d.id === action.payload.id);
       const amount = Number(action.payload.amount);
-      const account = state.accounts.find((a) => a.id === action.payload.accountId && isSpendingAccount(a));
+      const account = state.accounts.find((a) => a.id === action.payload.accountId && isSpendingAccount(a) && !isDollarAccount(a, state.profile?.currency));
       if (!debt || !account || !Number.isFinite(amount) || amount <= 0) return state;
       const payment = Math.min(
         amount,

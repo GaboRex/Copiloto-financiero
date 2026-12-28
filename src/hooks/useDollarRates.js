@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchDollarRates } from "../services/market/dollarRates.js";
+import { useSyncExternalStore } from "react";
+import { fetchDollarRates, typicalRates } from "../services/market/dollarRates.js";
 import { loadState, saveState } from "../services/storage.js";
 
 const CACHE_KEY = "cotizacion-dolar-v1";
@@ -11,50 +11,76 @@ function readCache() {
   return Array.isArray(cached?.rates?.banks) && cached.rates.banks.length && Number.isFinite(cached.rates.at) ? cached : null;
 }
 
-// Muestra al instante la última lectura guardada y la renueva si tiene más de 30 minutos,
-// también al volver a la app. Si la red falla, conserva la guardada.
-export function useDollarRates() {
-  const [rates, setRates] = useState(() => readCache()?.rates ?? null);
-  const [status, setStatus] = useState("loading");
-  const request = useRef(null);
+// Una sola lectura para toda la app: la tarjeta de Inicio y el valor de las cuentas en
+// dólares muestran siempre el mismo dato y no descargan el archivo dos veces.
+let snapshot = null;
+let request = null;
+const listeners = new Set();
 
-  const refresh = useCallback(async () => {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    setStatus("loading");
-    try {
-      const next = await fetchDollarRates(controller.signal);
-      if (request.current !== controller) return;
-      saveState(CACHE_KEY, { rates: next, fetchedAt: Date.now() });
-      setRates(next);
-      setStatus("ready");
-    } catch {
-      if (request.current === controller) setStatus("error");
-    } finally {
-      clearTimeout(timer);
-      if (request.current === controller) request.current = null;
-    }
-  }, []);
+function getSnapshot() {
+  snapshot ||= { rates: readCache()?.rates ?? null, status: "loading" };
+  return snapshot;
+}
 
-  useEffect(() => {
-    const refreshIfOld = () => {
-      if (document.visibilityState === "hidden") return;
-      const cached = readCache();
-      const age = cached ? Date.now() - cached.fetchedAt : Infinity;
-      if (age >= 0 && age < REFRESH_MS) setStatus("ready");
-      else refresh();
-    };
-    refreshIfOld();
+function update(changes) {
+  snapshot = { ...getSnapshot(), ...changes };
+  listeners.forEach((listener) => listener());
+}
+
+async function refresh() {
+  if (request) return;
+  const controller = new AbortController();
+  request = controller;
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  update({ status: "loading" });
+  try {
+    const next = await fetchDollarRates(controller.signal);
+    if (request !== controller) return;
+    saveState(CACHE_KEY, { rates: next, fetchedAt: Date.now() });
+    update({ rates: next, status: "ready" });
+  } catch {
+    if (request === controller) update({ status: "error" });
+  } finally {
+    clearTimeout(timer);
+    if (request === controller) request = null;
+  }
+}
+
+function refreshIfOld() {
+  if (document.visibilityState === "hidden") return;
+  const cached = readCache();
+  const age = cached ? Date.now() - cached.fetchedAt : Infinity;
+  if (age >= 0 && age < REFRESH_MS) update({ status: "ready" });
+  else refresh();
+}
+
+function subscribe(listener) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
     document.addEventListener("visibilitychange", refreshIfOld);
-    return () => {
-      document.removeEventListener("visibilitychange", refreshIfOld);
-      const pending = request.current;
-      request.current = null;
-      pending?.abort();
-    };
-  }, [refresh]);
+    refreshIfOld();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size) return;
+    document.removeEventListener("visibilitychange", refreshIfOld);
+    const pending = request;
+    request = null;
+    pending?.abort();
+  };
+}
 
+const ignore = () => () => {};
+
+// Muestra al instante la última lectura guardada y la renueva si tiene más de 30 minutos,
+// también al volver a la app. Si la red falla, conserva la guardada. `enabled: false` no
+// consulta nada: quien no usa dólares no descarga la cotización.
+export function useDollarRates(enabled = true) {
+  const { rates, status } = useSyncExternalStore(enabled ? subscribe : ignore, getSnapshot);
   return { rates, status, refresh };
+}
+
+// Cotización disponible ahora mismo, fuera de React (al guardar un movimiento).
+export function currentDollarRates() {
+  return typicalRates(getSnapshot().rates?.banks);
 }
