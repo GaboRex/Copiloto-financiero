@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { financeReducer } from "../src/context/financeReducer.js";
 import { buildEmptyState } from "../src/data/mockData.js";
+import { projectCashFlow } from "../src/services/financial/calculations.js";
 import { localDateString } from "../src/services/financial/format.js";
-import { getExpectedMonth, getIncomeStatement, getInflowsOutflows, getPeriodRange } from "../src/services/financial/reports.js";
+import { getCategoryChanges, getCategoryDetail, getExpectedMonth, getIncomeStatement, getInflowsOutflows, getMonthRace, getOutlook, getPeriodRange, getPreviousRange } from "../src/services/financial/reports.js";
 
 const NOW = new Date(2026, 11, 22, 15);
 const run = (state, ...actions) => actions.reduce(financeReducer, state);
@@ -67,4 +68,55 @@ test("el saldo inicial se ve como recibido, pero no descuenta del ingreso estima
 test("del ingreso estimado solo falta lo que no se cobró", () => {
   const state = run(base(), { type: "SET_PROJECTION_SETTINGS", payload: { expectedMonthlyIncome: 4000 } }, move("s", "ingreso", 3000, "2026-12-10", "salario"));
   assert.equal(getExpectedMonth(state, NOW).pendingIncome, 1000);
+});
+
+test("el periodo en curso se compara con los mismos días del anterior", () => {
+  const previous = (...args) => { const range = getPreviousRange(...args); return [localDateString(range.start), localDateString(range.end), range.partial]; };
+  assert.deepEqual(previous("mes", 0, NOW), ["2026-11-01", "2026-11-22", true]);
+  assert.deepEqual(previous("mes", -1, NOW), ["2026-10-01", "2026-10-31", false], "un mes cerrado se compara completo");
+  assert.deepEqual(previous("mes", 0, new Date(2026, 2, 30)), ["2026-02-01", "2026-02-28", false], "febrero no se pasa a marzo");
+  assert.deepEqual(previous("dia", 0, NOW), ["2026-12-21", "2026-12-21", false]);
+});
+
+test("el detalle de una categoría trae el cambio y los movimientos más grandes", () => {
+  const state = run(base(), move("nov", "gasto", 100, "2026-11-10", "alimentacion"), move("nov-tarde", "gasto", 900, "2026-11-28", "alimentacion"), ...[10, 40, 30, 20].map((amount, index) => move(`d${amount}`, "gasto", amount, `2026-12-0${index + 1}`, "alimentacion")));
+  const detail = getCategoryDetail(state, "gasto", "alimentacion", "mes", 0, NOW);
+  assert.deepEqual([detail.total, detail.previous, detail.difference, detail.count], [100, 100, 0, 4]);
+  assert.deepEqual(detail.top.map((item) => item.amount), [40, 30, 20]);
+});
+
+test("la carrera del mes acumula hasta hoy y compara el mismo día", () => {
+  const state = run(base(), move("n1", "gasto", 100, "2026-11-05", "alimentacion"), move("n2", "gasto", 50, "2026-11-30", "transporte"), move("a", "gasto", 80, "2026-12-02", "alimentacion"), move("b", "gasto", 70, "2026-12-22", "salud"));
+  const race = getMonthRace(state, "gasto", NOW);
+  assert.deepEqual([race.current, race.previous, race.difference, race.previousTotal], [150, 100, 50, 150]);
+  assert.equal(race.points.length, 31);
+  assert.deepEqual([race.points[20].actual, race.points[21].actual, race.points[22].actual], [80, 150, null]);
+  assert.deepEqual([race.points[29].anterior, race.points[30].anterior], [150, null], "noviembre termina el 30");
+  assert.equal(getMonthRace(state, "gasto", new Date(2026, 11, 31)).previous, 150, "a fin de mes se compara con el mes completo");
+  assert.deepEqual(getCategoryChanges(state, NOW).map((item) => [item.categoryId, item.difference]), [["salud", 70], ["alimentacion", -20]]);
+  assert.equal(getMonthRace(base(), "ingreso", new Date(2026, 9, 5)).hasCurrent, false, "el saldo inicial no es un ingreso habitual");
+});
+
+test("lo que viene termina en el mismo saldo que la proyección", () => {
+  const plan = run(base(), recurring("gasto", "internet", 100, 28, "servicios"), recurring("ingreso", "sueldo", 2000, 30, "salario"));
+  const partial = getOutlook(plan, "mes", NOW);
+  assert.deepEqual([partial.end, partial.missing.length], [2900, 1], "sin gasto variable muestra lo conocido y avisa");
+  const full = run(plan, { type: "SET_PROJECTION_SETTINGS", payload: { expectedVariableExpenses: 900 } });
+  for (const [horizon, mode] of [["mes", "month_end"], ["30", "rolling_30"]]) {
+    const outlook = getOutlook(full, horizon, NOW);
+    const projection = projectCashFlow(full, { mode, referenceDate: NOW });
+    assert.equal(outlook.end, projection.end);
+    assert.equal(outlook.points.at(-1).balance, projection.end);
+    assert.equal(outlook.points.length, projection.days);
+  }
+  assert.deepEqual(getOutlook(full, "mes", NOW).points.filter((point) => point.events.length).map((point) => point.date), ["2026-12-28", "2026-12-30"]);
+  assert.equal(getOutlook(buildEmptyState(), "mes", NOW).available, false);
+});
+
+test("el ingreso estimado no se suma otra vez cuando ya se cobró este mes", () => {
+  const estimate = run(base(), { type: "SET_PROJECTION_SETTINGS", payload: { expectedMonthlyIncome: 4000, expectedVariableExpenses: 0 } });
+  const ends = (state) => [getExpectedMonth(state, NOW).free, projectCashFlow(state, { mode: "month_end", referenceDate: NOW }).end, getOutlook(state, "mes", NOW).end];
+  assert.deepEqual(ends(estimate), [5000, 5000, 5000]);
+  assert.deepEqual(ends(run(estimate, move("sueldo", "ingreso", 4000, "2026-12-05", "salario"))), [5000, 5000, 5000]);
+  assert.deepEqual(ends(run(estimate, move("adelanto", "ingreso", 1000, "2026-12-05", "salario"))), [5000, 5000, 5000]);
 });

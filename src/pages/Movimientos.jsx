@@ -22,11 +22,11 @@ export default function Movimientos() {
   const [movementType, setMovementType] = useState(params.get("nuevo") === "ingreso" ? "ingreso" : "gasto");
   const [editing, setEditing] = useState(null);
   const [recurringOpen, setRecurringOpen] = useState(params.get("nuevo") === "recurrente");
-  const [filtroCategoria, setFiltroCategoria] = useState("todas");
+  const [filtroCategoria, setFiltroCategoria] = useState(() => (state.categories.some((category) => category.id === params.get("categoria")) ? params.get("categoria") : "todas"));
   const [filtroCuenta, setFiltroCuenta] = useState(() => (state.accounts.some((account) => account.id === params.get("cuenta")) ? params.get("cuenta") : "todas"));
   const [busqueda, setBusqueda] = useState("");
   const [orden, setOrden] = useState("reciente");
-  const [filtersOpen, setFiltersOpen] = useState(filtroCuenta !== "todas"); // al llegar desde una cuenta, el filtro queda a la vista
+  const [filtersOpen, setFiltersOpen] = useState(filtroCuenta !== "todas" || filtroCategoria !== "todas"); // al llegar desde una cuenta o categoría, el filtro queda a la vista
   const activeFilters = Number(filtroCategoria !== "todas") + Number(filtroCuenta !== "todas") + Number(orden !== "reciente");
   // Al cerrar, quitamos ?nuevo= para que recargar la página no vuelva a abrir el formulario.
   function cerrarNuevo() { setModalOpen(false); setTransferOpen(false); setRecurringOpen(false); if (params.get("nuevo")) setParams({}, { replace: true }); }

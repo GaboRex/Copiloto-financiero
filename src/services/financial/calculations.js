@@ -269,6 +269,15 @@ export function getExpectedIncomes(state, start, end) {
       kind: "ingreso",
       stateTransactions,
     }, "ingreso", start, end);
+    // Es una estimación del mes completo: lo que ya se cobró este mes no se vuelve a sumar.
+    if ((settings.incomeFrequency || "mensual") === "mensual") {
+      const collected = amount(getOperationalTransactions(state, startOfMonth(start), endOfMonth(start)).filter((item) => item.type === "ingreso").reduce((sum, item) => sum + amount(item.amount), 0));
+      return items.map((item) => {
+        if (monthKey(item.date) !== monthKey(start)) return item;
+        const pending = amount(item.amount - collected);
+        return { ...item, amount: pending, delta: pending };
+      }).filter((item) => item.amount > 0).sort((a, b) => a.date - b.date);
+    }
   }
   return items.sort((a, b) => a.date - b.date);
 }
