@@ -3,6 +3,7 @@ import { Outlet, NavLink, useLocation } from "react-router-dom";
 import { WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { GuestBanner, UserMenu } from "../components/UserMenu.jsx";
+import { PageSkeleton } from "../components/PageSkeleton.jsx";
 import { SiteFooter } from "../components/SiteFooter.jsx";
 import { useStoredFlag } from "../hooks/useStoredFlag.js";
 import { Sidebar } from "./Sidebar.jsx";
@@ -52,7 +53,7 @@ export function AppShell() {
           {/* La clave por ruta reinicia la animación de entrada en cada cambio de página. */}
           <div key={location.pathname} className="animate-fade-in-up">
             {/* Mientras llega una página diferida, el marco (barra y encabezado) sigue visible. */}
-            <Suspense fallback={<p role="status" className="py-10 text-center text-sm text-ink-soft">Cargando…</p>}>
+            <Suspense fallback={<PageSkeleton />}>
               <Outlet />
             </Suspense>
           </div>
