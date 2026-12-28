@@ -6,7 +6,7 @@ import { fmtBs } from "../../services/financial/format.js";
 import { Button } from "../ui/primitives.jsx";
 
 // Cotización del dólar: primero dónde conviene comprar y vender; la tabla de
-// todos los bancos queda a un toque. `aside`: va en la columna angosta de desktop.
+// todos los bancos queda a un toque. `aside`: va en una columna de desktop.
 export function DollarRatesCard({ aside = false }) {
   const { rates, status, refresh } = useDollarRates();
   const [open, setOpen] = useState(false);
