@@ -4,6 +4,7 @@ import { WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { GuestBanner, UserMenu } from "../components/UserMenu.jsx";
 import { SiteFooter } from "../components/SiteFooter.jsx";
+import { useStoredFlag } from "../hooks/useStoredFlag.js";
 import { Sidebar } from "./Sidebar.jsx";
 import { BottomNav } from "./BottomNav.jsx";
 
@@ -31,10 +32,11 @@ function MobileHeaderTitle({ isHome }) {
 export function AppShell() {
   const location = useLocation();
   const isHome = location.pathname === "/";
+  const [menuHidden, setMenuHidden] = useStoredFlag("copiloto-financiero:menu-oculto");
   return (
     <div className="min-h-screen flex">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">Ir al contenido</a>
-      <Sidebar />
+      <Sidebar collapsed={menuHidden} onToggle={() => setMenuHidden(!menuHidden)} />
       <div className="flex-1 flex flex-col min-w-0">
         <header className={`md:hidden sticky top-0 z-30 flex items-center justify-between gap-3 pl-4 pr-2 py-1.5 bg-paper/95 backdrop-blur pt-[max(0.375rem,env(safe-area-inset-top))] ${isHome ? "" : "border-b border-line"}`}>
           <MobileHeaderTitle isHome={isHome} />
@@ -45,7 +47,7 @@ export function AppShell() {
             <UserMenu />
           </nav>
         </header>
-        <main id="contenido" tabIndex={-1} className="flex-1 flex flex-col focus:outline-none px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-5xl w-full mx-auto">
+        <main id="contenido" tabIndex={-1} className={`flex-1 flex flex-col focus:outline-none px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 w-full mx-auto ${menuHidden ? "max-w-5xl md:max-w-6xl" : "max-w-5xl"}`}>
           <GuestBanner />
           {/* La clave por ruta reinicia la animación de entrada en cada cambio de página. */}
           <div key={location.pathname} className="animate-fade-in-up">

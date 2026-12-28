@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronRight, Circle, Plus, Scale, ShoppingBag } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
@@ -14,6 +14,7 @@ import { DollarRatesCard } from "../components/finance/DollarRates.jsx";
 import { getMonthPace } from "../services/financial/pace.js";
 import { isRealUserTransaction, isSpendingAccount } from "../services/financial/ledger.js";
 import { useCountUp } from "../hooks/useCountUp.js";
+import { useStoredFlag } from "../hooks/useStoredFlag.js";
 import { BudgetsOverview } from "../components/budgets/BudgetsPanel.jsx";
 import { RemindersStack } from "../components/reminders/RemindersStack.jsx";
 import { InstallAppCard } from "../components/pwa/InstallApp.jsx";
@@ -35,22 +36,32 @@ export default function Inicio() {
   const showSummary = hasFinancialData(state);
   const [showDetails, setShowDetails] = useStoredFlag("copiloto-financiero:inicio-detalles");
   const setPurchase = (open) => setParams(open ? { comprar: "1" } : {}, { replace: !open });
+  // Desde xl: el saldo a todo el ancho y debajo dos columnas (ritmo y mes; próximos pagos y dólar).
+  // El orden del código es el de lectura, así que en celular todo queda en una sola columna.
   return <div className="flex flex-col gap-5 md:gap-6 stagger">
     <CopilotGreeting state={state} hasAccounts={hasAccounts} />
     {hasAccounts ? <AvailableHero state={state} navigate={navigate} onPurchase={() => setPurchase(true)} /> : null}
-    {hasAccounts ? <MonthPaceCard /> : null}
-    <RemindersStack max={2} />
-    <NotificationPrompt />
-    <InstallAppCard />
-    {!hasAccounts ? <Card><p className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</p><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
-    {hasAccounts && !readiness.firstMovements.complete ? <FirstMovementsCard progress={readiness.firstMovements} navigate={navigate} /> : null}
-    {showSummary ? <MonthSnapshot state={state} readiness={readiness} /> : null}
-    <DollarRatesCard />
+    <div className={`flex flex-col gap-5 md:gap-6 ${hasAccounts ? "xl:grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:items-start" : ""}`}>
+      <div className="flex min-w-0 flex-col gap-5 md:gap-6 empty:hidden">
+        {hasAccounts ? <MonthPaceCard /> : null}
+        <RemindersStack max={2} />
+        <NotificationPrompt />
+        <InstallAppCard />
+        {!hasAccounts ? <Card><p className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</p><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
+        {hasAccounts && !readiness.firstMovements.complete ? <FirstMovementsCard progress={readiness.firstMovements} navigate={navigate} /> : null}
+        {showSummary ? <MonthSnapshot state={state} readiness={readiness} /> : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-5 md:gap-6">
+        {/* En pantallas angostas, los próximos pagos siguen dentro de los detalles. */}
+        {hasAccounts && showSummary ? <div className="hidden xl:block"><UpcomingPayments state={state} /></div> : null}
+        <DollarRatesCard aside={hasAccounts} />
+      </div>
+    </div>
     {/* El resto, plegado: Inicio muestra lo esencial y los detalles quedan a un toque. */}
     {hasAccounts ? <section aria-label="Más detalles">
       <button type="button" onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails} aria-controls="inicio-detalles"
         className="w-full flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 min-h-[52px] text-sm font-medium transition hover:bg-paper-raised/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-        <span className="text-left">{showDetails ? "Ocultar detalles" : "Ver más de tu mes"}<span className="block text-xs font-normal text-ink-soft">Presupuestos, salud financiera, cierre del mes y próximos pagos</span></span>
+        <span className="text-left">{showDetails ? "Ocultar detalles" : "Ver más de tu mes"}<span className="block text-xs font-normal text-ink-soft">Presupuestos, salud financiera<span className="xl:hidden">, cierre del mes y próximos pagos</span><span className="hidden xl:inline"> y cierre del mes</span></span></span>
         <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-ink-soft motion-safe:transition-transform motion-safe:duration-300 ${showDetails ? "rotate-180" : ""}`} />
       </button>
       {showDetails ? <div id="inicio-detalles" className="tab-panel mt-5 flex flex-col gap-5 md:gap-6">
@@ -61,13 +72,6 @@ export default function Inicio() {
     <SectionGuide section="home" />
     <Modal open={purchaseOpen} onClose={() => setPurchase(false)} title="¿Puedo comprarlo?" size="lg"><PurchaseCheck onNavigate={() => setPurchase(false)} /></Modal>
   </div>;
-}
-
-// Preferencia por persona en este navegador (si el almacenamiento falla, solo no se recuerda).
-function useStoredFlag(key) {
-  const [value, setValue] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
-  const update = (next) => { setValue(next); try { localStorage.setItem(key, next ? "1" : "0"); } catch { /* sin almacenamiento */ } };
-  return [value, update];
 }
 
 // Saludo con la mascota: una sola frase útil según el momento, en vez de más cifras.
@@ -127,14 +131,20 @@ function AvailableHero({ state, navigate, onPurchase }) {
       <h2 id="available-title" className="text-sm text-on-brand/80">Disponible para gastar</h2>
       <button onClick={() => navigate("/cuentas")} aria-label="Ver y editar cuentas" className={`-mt-2 -mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[40px] text-sm text-on-brand/80 hover:text-on-brand hover:bg-on-brand/10 ${heroRing}`}>Cuentas<ChevronRight size={16} aria-hidden="true" /></button>
     </div>
-    <p className={`relative font-display text-[2.6rem] leading-tight md:text-6xl font-semibold tabular-nums mt-1 ${available < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(animatedAvailable, currency)}</p>
-    <p className="relative mt-1 text-sm text-on-brand/80 tabular-nums"><span className="whitespace-nowrap">de {fmtBs(totalBalance, currency)} en cuentas</span> · <span className="whitespace-nowrap">{fmtBs(committed, currency)} comprometido en 30 días</span>{notedSavings > 0 ? <> · <span>incluye {fmtBs(notedSavings, currency)} que anotaste como ahorro</span></> : null}</p>
-    <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`relative mt-5 w-full min-h-[52px] rounded-xl bg-honey text-on-honey text-base font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-honey/90 active:scale-[0.98] ${heroRing}`}><Plus size={19} aria-hidden="true" />Registrar movimiento</button>
-    <button onClick={onPurchase} className={`relative mt-2 -mx-2 w-[calc(100%+1rem)] inline-flex items-center gap-2.5 rounded-lg px-2 min-h-[44px] text-left text-sm transition hover:bg-on-brand/10 ${heroRing}`}>
-      <ShoppingBag size={17} aria-hidden="true" className="shrink-0 text-honey" />
-      <span className="flex-1 min-w-0"><span className="font-medium">¿Puedo comprarlo?</span><span className="hidden sm:inline text-on-brand/70"> Evalúa una compra antes</span></span>
-      <ChevronRight size={18} aria-hidden="true" className="text-on-brand/70" />
-    </button>
+    <div className="relative xl:flex xl:items-end xl:justify-between xl:gap-10">
+      <div className="min-w-0">
+        <p className={`font-display text-[2.6rem] leading-tight md:text-6xl font-semibold tabular-nums mt-1 ${available < 0 ? "text-[#F6C9BE]" : ""}`}>{fmtBs(animatedAvailable, currency)}</p>
+        <p className="mt-1 text-sm text-on-brand/80 tabular-nums"><span className="whitespace-nowrap">de {fmtBs(totalBalance, currency)} en cuentas</span> · <span className="whitespace-nowrap">{fmtBs(committed, currency)} comprometido en 30 días</span>{notedSavings > 0 ? <> · <span>incluye {fmtBs(notedSavings, currency)} que anotaste como ahorro</span></> : null}</p>
+      </div>
+      <div className="mt-5 flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3 xl:mt-0 xl:shrink-0 xl:flex-col xl:items-stretch xl:gap-1">
+        <button onClick={() => navigate("/movimientos?nuevo=gasto")} className={`w-full lg:w-auto lg:px-6 min-h-[52px] rounded-xl bg-honey text-on-honey text-base font-semibold inline-flex items-center justify-center gap-2 transition hover:bg-honey/90 active:scale-[0.98] ${heroRing}`}><Plus size={19} aria-hidden="true" />Registrar movimiento</button>
+        <button onClick={onPurchase} className={`-mx-2 w-[calc(100%+1rem)] lg:mx-0 lg:w-auto inline-flex items-center gap-2.5 rounded-lg px-2 lg:px-3 min-h-[44px] text-left text-sm transition hover:bg-on-brand/10 ${heroRing}`}>
+          <ShoppingBag size={17} aria-hidden="true" className="shrink-0 text-honey" />
+          <span className="flex-1 min-w-0"><span className="font-medium">¿Puedo comprarlo?</span><span className="hidden sm:inline lg:hidden text-on-brand/70"> Evalúa una compra antes</span></span>
+          <ChevronRight size={18} aria-hidden="true" className="text-on-brand/70" />
+        </button>
+      </div>
+    </div>
   </section>;
 }
 
@@ -189,7 +199,6 @@ function ProgressItem({ done, children }) { const Icon = done ? Check : Circle; 
 
 function FinancialSummary({ state, navigate, readiness }) {
   const health = calculateFinancialHealth(state);
-  const commitments = getUpcomingCommitments(state, 30).slice(0, 4);
   const projection = readiness.monthEndProjection;
   const currency = state.profile.currency;
   return <div className="flex flex-col gap-5">
@@ -198,17 +207,23 @@ function FinancialSummary({ state, navigate, readiness }) {
       <Card title="Cierre del mes" action={<CardLink to="/analisis">Fórmula</CardLink>}>{!projection.available ? <MissingState title="Proyección aún no disponible" text={`Falta: ${projection.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=projection")} /> : <><p className="text-xs text-ink-soft">Saldo proyectado</p><div className="font-display text-3xl font-semibold tabular-nums mt-0.5">{fmtBs(projection.end, currency)}</div><p className="text-ink-soft text-sm mt-2">{fmtRango(projection.startDate, projection.endDate)} · {plural(projection.days, "día", "días")} · confianza {projection.confidence}</p></>}</Card>
     </div>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-      <Card title="Próximos pagos">{commitments.length === 0 ? <p className="text-ink-soft text-sm">No hay pagos próximos registrados.</p> : <ul className="flex flex-col">{commitments.map((item) => {
-        const date = parseDate(item.date);
-        return <li key={`${item.id}-${item.date}`} className="flex items-center gap-3 py-2 border-b border-dotted border-line last:border-none text-sm">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-raised text-center leading-none"><span><span className="block font-display font-semibold text-sm">{date.getDate()}</span><span className="block text-[11px] uppercase text-ink-soft mt-0.5">{date.toLocaleDateString("es-BO", { month: "short" }).replace(".", "")}</span></span></span>
-          <span className="flex-1 min-w-0 truncate">{item.name}</span>
-          <span className="tabular-nums font-medium shrink-0">− {fmtBs(item.amount, currency)}</span>
-        </li>;
-      })}</ul>}</Card>
-      <Card title="Para tener en cuenta" action={<CardLink to="/analisis">Análisis</CardLink>}><InsightCard insight={getMainInsight(state)} /></Card>
+      <div className="xl:hidden"><UpcomingPayments state={state} /></div>
+      <div className="xl:col-span-2"><Card title="Para tener en cuenta" action={<CardLink to="/analisis">Análisis</CardLink>}><InsightCard insight={getMainInsight(state)} /></Card></div>
     </div>
   </div>;
+}
+
+function UpcomingPayments({ state }) {
+  const commitments = getUpcomingCommitments(state, 30).slice(0, 4);
+  const currency = state.profile.currency;
+  return <Card title="Próximos pagos">{commitments.length === 0 ? <p className="text-ink-soft text-sm">No hay pagos próximos registrados.</p> : <ul className="flex flex-col">{commitments.map((item) => {
+    const date = parseDate(item.date);
+    return <li key={`${item.id}-${item.date}`} className="flex items-center gap-3 py-2 border-b border-dotted border-line last:border-none text-sm">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-raised text-center leading-none"><span><span className="block font-display font-semibold text-sm">{date.getDate()}</span><span className="block text-[11px] uppercase text-ink-soft mt-0.5">{date.toLocaleDateString("es-BO", { month: "short" }).replace(".", "")}</span></span></span>
+      <span className="flex-1 min-w-0 truncate">{item.name}</span>
+      <span className="tabular-nums font-medium shrink-0">− {fmtBs(item.amount, currency)}</span>
+    </li>;
+  })}</ul>}</Card>;
 }
 
 function CardLink({ to, children }) { return <Link to={to} className="-mr-2 inline-flex items-center gap-0.5 rounded px-2 min-h-[44px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{children}<ChevronRight size={15} aria-hidden="true" /></Link>; }
