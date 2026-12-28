@@ -8,6 +8,13 @@ function colorFor(score) {
   return "rgb(var(--teal))";
 }
 
+// El color del arco es decorativo; el texto usa tonos con contraste AA.
+function textColorFor(score) {
+  if (score <= 40) return "rgb(var(--brick))";
+  if (score <= 60) return "rgb(var(--ochre-ink))";
+  return "rgb(var(--teal))";
+}
+
 function levelFor(score) {
   if (score <= 40) return "Crítica";
   if (score <= 60) return "Débil";
@@ -46,7 +53,7 @@ export function FinancialScoreGauge({ score, size = 96 }) {
         </text>
       </svg>
       <div>
-        <div className="font-display font-semibold" style={{ color }}>
+        <div className="font-display font-semibold" style={{ color: textColorFor(score) }}>
           {levelFor(score)}
         </div>
         <div className="text-ink-soft text-xs">Salud financiera</div>

@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 
 export function Card({ children, className = "", title, action }) {
   return (
-    <div className={`bg-paper border border-line rounded-lg p-5 ${className}`}>
+    <div className={`bg-paper border border-line rounded-xl p-5 ${className}`}>
       {(title || action) && (
         <div className="flex items-center justify-between mb-3">
           {title && <h2 className="font-display font-semibold text-[1.05rem]">{title}</h2>}

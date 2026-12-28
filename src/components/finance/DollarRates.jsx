@@ -11,8 +11,8 @@ export function DollarRatesCard({ aside = false }) {
   const { rates, status, refresh } = useDollarRates();
   const [open, setOpen] = useState(false);
 
-  return <section aria-labelledby="dollar-title" aria-busy={status === "loading"} className="rounded-2xl border border-line bg-paper p-4 sm:p-5 shadow-card">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+  return <section aria-labelledby="dollar-title" aria-busy={status === "loading"} className="rounded-xl border border-line bg-paper p-4 sm:p-5">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <h2 id="dollar-title" className="flex items-center gap-2 font-display text-lg font-semibold"><CircleDollarSign size={18} aria-hidden="true" className="text-teal" />Dólar en bancos</h2>
       {rates ? <p className={`text-xs tabular-nums ${isStale(rates.at) ? "font-medium text-ochre-ink" : "text-ink-soft"}`}>{isStale(rates.at) ? "Sin datos nuevos desde: " : "Actualizado "}{fmtReading(rates.at)}</p> : null}
     </div>
@@ -37,7 +37,7 @@ function RatesBody({ aside, rates, open, onToggle }) {
       {rates.official != null && rates.parallel ? " · " : null}
       {rates.parallel ? <span className="whitespace-nowrap">Paralelo: {fmtBs(rates.parallel.sell)}</span> : null}
       {rates.official != null || rates.parallel ? " · " : null}
-      <span className="whitespace-nowrap">Fuente: <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="rounded text-ochre-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">dolar_tracking</a></span>
+      <span className="whitespace-nowrap">Fuente: <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="-my-3 inline-block rounded py-3 text-ochre-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">dolar_tracking</a></span>
     </p>
 
     <button type="button" onClick={onToggle} aria-expanded={open} aria-controls="dollar-banks"
@@ -70,7 +70,7 @@ function RatesBody({ aside, rates, open, onToggle }) {
 function BestRow({ label, best, main = false }) {
   return <div className="flex items-end justify-between gap-3 border-b border-dotted border-line py-2 first:pt-0 md:first:pt-2">
     <dt className="min-w-0 text-xs text-ink-soft">{label}<span className={`block text-ink ${main ? "text-base font-semibold" : "text-sm font-medium"}`}>{joinBankNames(best.names)}</span></dt>
-    <dd className={`shrink-0 tabular-nums ${main ? "font-display text-2xl font-semibold leading-tight text-teal" : "text-sm font-semibold"}`}>{fmtBs(best.rate)}</dd>
+    <dd className={`shrink-0 tabular-nums ${main ? "font-display text-lg font-semibold leading-tight text-teal" : "text-sm font-semibold"}`}>{fmtBs(best.rate)}</dd>
   </div>;
 }
 

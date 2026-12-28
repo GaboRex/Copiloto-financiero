@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Gauge, SlidersHorizontal } from "lucide-react";
 import { useFinanceDispatch, useFinanceState } from "../../context/FinanceContext.jsx";
 import { getMonthPace } from "../../services/financial/pace.js";
+import { getRealMovementProgress } from "../../services/financial/ledger.js";
 import { fmtBs } from "../../services/financial/format.js";
 import { Button, Field, Input, Modal } from "../ui/primitives.jsx";
 
@@ -35,7 +36,9 @@ export function MonthPaceCard() {
   const pace = getMonthPace(state);
   if (!pace.available) return null;
   const currency = state.profile.currency;
-  const look = LOOK[pace.status];
+  // Sin gastos ni ingresos anotados no hay ritmo que juzgar.
+  const noData = !getRealMovementProgress(state).count;
+  const look = noData ? { ...LOOK[pace.status], chip: "Aún sin datos", tone: "text-ink-soft bg-paper-raised" } : LOOK[pace.status];
   // Al pasarse, la barra se mide sobre lo gastado y la marca señala dónde terminaba el plan.
   const over = pace.status === "excedido";
   const mark = over ? pace.plan / pace.spent : pace.expectedProgress;
@@ -43,12 +46,12 @@ export function MonthPaceCard() {
     : pace.source === "ingresos" ? "Calculado con tus ingresos menos tus pagos fijos"
     : "Calculado con tu saldo disponible";
 
-  return <section aria-labelledby="pace-title" className="rounded-2xl border border-line bg-paper p-4 sm:p-5 shadow-card">
+  return <section aria-labelledby="pace-title" className="rounded-xl border border-line bg-paper p-4 sm:p-5">
     <div className="flex items-center justify-between gap-3">
       <h2 id="pace-title" className="flex items-center gap-2 font-display text-lg font-semibold"><Gauge size={18} aria-hidden="true" className="text-teal" />Ritmo del mes</h2>
       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${look.tone}`}>{look.chip}</span>
     </div>
-    <p className="mt-2 text-sm">{headline(pace, currency)}</p>
+    <p className="mt-2 text-sm">{noData ? "Anota tus gastos y verás si vas a buen ritmo." : headline(pace, currency)}</p>
 
     {/* Barra: lo gastado frente al plan del mes; la marca indica lo previsto para hoy, o el plan si ya se superó. */}
     <div className="relative mt-4 pt-5">

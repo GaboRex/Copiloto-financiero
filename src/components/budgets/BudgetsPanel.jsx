@@ -271,7 +271,7 @@ export function BudgetsOverview({ onOpen }) {
   const currency = state.profile?.currency || "BOB";
   const current = summarizeBudgets(state).filter((summary) => summary.period === "active" || summary.period === "upcoming").slice(0, 3);
   if (current.length === 0) return null;
-  return <Card title="Presupuestos" action={<button type="button" onClick={() => onOpen()} className="inline-flex items-center gap-0.5 rounded px-2 -mr-2 min-h-[44px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Ver todos<ChevronRight size={15} aria-hidden="true" /></button>}>
+  return <Card title="Presupuestos" action={<button type="button" onClick={() => onOpen()} className="inline-flex items-center gap-0.5 rounded px-2 -mr-2 -my-3 min-h-[44px] text-sm text-ochre-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Ver todos<ChevronRight size={15} aria-hidden="true" /></button>}>
     <ul className="flex flex-col gap-4">
       {current.map((summary) => <li key={summary.budget.id}>
         <button type="button" onClick={() => onOpen(summary.budget.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-1 text-left hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">

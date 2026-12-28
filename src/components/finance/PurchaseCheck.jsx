@@ -38,16 +38,18 @@ export function PurchaseCheck({ onNavigate }) {
       <Button type="submit" className="min-[360px]:col-span-2">Evaluar compra</Button>
     </form>
 
-    {result ? <div className="flex flex-col gap-4 animate-fade-in-up" aria-live="polite">
-      <div className={`flex gap-3 rounded-lg border p-4 ${verdict.tone}`}>
+    {/* La región de aviso existe siempre: así el lector de pantalla anuncia el veredicto. */}
+    <div role="status" className="empty:hidden">
+      {result ? <div className={`animate-fade-in-up flex gap-3 rounded-lg border p-4 ${verdict.tone}`}>
         <VerdictIcon size={22} aria-hidden="true" className="shrink-0 mt-0.5" />
         <div className="min-w-0">
           <p className="font-display font-semibold text-base">{result.label}</p>
           <p className="text-sm mt-1 text-ink">{result.explanation}</p>
           {name ? <p className="text-xs mt-2 text-ink-soft">{name} · {fmtBs(result.price, currency)}</p> : null}
         </div>
-      </div>
-
+      </div> : null}
+    </div>
+    {result ? <div className="flex flex-col gap-4 animate-fade-in-up">
       <div className="grid sm:grid-cols-2 gap-3">
         <section className="rounded-lg border border-line p-4">
           <h3 className="font-display font-semibold text-sm mb-1">Impacto inmediato</h3>

@@ -56,6 +56,11 @@ html, body, #root {
   height: 100%;
 }
 
+/* En celular, lo enfocado con teclado no queda detrás del encabezado ni de la barra inferior. */
+@media (max-width: 767px) {
+  html { scroll-padding: 4rem 0 calc(6rem + env(safe-area-inset-bottom)); }
+}
+
 body {
   background: rgb(var(--paper));
   color: rgb(var(--ink));
@@ -110,9 +115,24 @@ body {
 .bot-coin { animation: bot-bob 3.4s ease-in-out infinite; }
 .bot-bubble { animation: bot-bubble 520ms cubic-bezier(0.2, 0.9, 0.3, 1.4) 600ms backwards; transform-origin: 50% 100%; }
 
+/* Tarjeta del saldo: el robot sube desde el borde, saluda una vez y después solo parpadea. */
+.bot-enter { animation: bot-enter 760ms cubic-bezier(0.2, 0.8, 0.2, 1) 350ms backwards; }
+.bot-cheer { animation: bot-cheer 900ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.bot-calm .bot-float, .bot-calm .bot-shadow { animation: none; }
+.bot-calm .bot-wave { animation-iteration-count: 1; animation-delay: 900ms; }
+.bot-calm .bot-halo { animation-iteration-count: 3; animation-fill-mode: forwards; }
+.hero-bar { animation: hero-bar 800ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms backwards; transform-origin: 0 50%; }
+
+/* Cuentas en celular: se deslizan de lado, sin barra visible. */
+.accounts-strip { scrollbar-width: none; }
+.accounts-strip::-webkit-scrollbar { display: none; }
+
 /* Robot fuera de pantalla (pie de página): no gasta batería animándose. */
 .bot-paused * { animation-play-state: paused; }
 
+@keyframes bot-enter { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes bot-cheer { 0%, 100% { transform: none; } 25% { transform: translateY(-8px) rotate(-4deg); } 50% { transform: none; } 75% { transform: translateY(-5px) rotate(4deg); } }
+@keyframes hero-bar { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes bot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes bot-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.22; } 50% { transform: scaleX(0.8); opacity: 0.12; } }
 @keyframes bot-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
