@@ -17,14 +17,14 @@ const LOOK = {
   month: { icon: CalendarDays, tone: "bg-paper-raised text-ink-soft", border: "border-line" },
 };
 
-// Recordatorios de hoy en Inicio: como máximo 3, cada uno descartable.
-export function RemindersStack({ max = 3 }) {
+// Recordatorios de hoy en Inicio: como máximo 3, cada uno descartable. `hide`: tipos que la pantalla ya cubre.
+export function RemindersStack({ max = 3, hide = [] }) {
   const state = useFinanceState();
   const navigate = useNavigate();
   const { isDismissed, dismiss } = useDismissed();
   const [registering, setRegistering] = useState(null);
   const reminders = useMemo(() => getReminders(state), [state]);
-  const visible = reminders.filter((reminder) => !isDismissed(reminder.key)).slice(0, max);
+  const visible = reminders.filter((reminder) => !isDismissed(reminder.key) && !hide.includes(reminder.kind)).slice(0, max);
   const currency = state.profile?.currency || "BOB";
 
   if (!visible.length && !registering) return null;
@@ -38,7 +38,7 @@ export function RemindersStack({ max = 3 }) {
     {visible.map((reminder) => {
       const look = LOOK[reminder.kind] || LOOK.month;
       const Icon = look.icon;
-      return <article key={reminder.key} className={`relative flex gap-3 rounded-lg border ${look.border} bg-paper p-3.5 pr-11 animate-fade-in-up`}>
+      return <article key={reminder.key} className={`relative flex gap-3 rounded-xl border ${look.border} bg-paper p-3.5 pr-11 animate-fade-in-up`}>
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${look.tone}`}><Icon size={19} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h3 className="font-medium text-sm leading-snug">{reminder.title}{reminder.amount ? <span className="font-display tabular-nums"> · {fmtBs(reminder.amount, currency)}</span> : null}</h3>

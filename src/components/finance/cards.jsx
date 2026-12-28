@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Car, CircleDollarSign, Clapperboard, GraduationCap, HeartPulse, Home, Landmark, Lightbulb, MoreHorizontal, PiggyBank, Pencil, Scale, ShoppingBag, Sparkles, Trash2, Utensils, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Car, CircleAlert, CircleDollarSign, Clapperboard, GraduationCap, HeartPulse, Home, Landmark, Lightbulb, MoreHorizontal, PiggyBank, Pencil, Scale, ShoppingBag, Sparkles, Trash2, TriangleAlert, Utensils, Wallet } from "lucide-react";
 import { fmtBs, fmtFecha, fmtPct } from "../../services/financial/format.js";
 import { isSavingsAccount } from "../../services/financial/ledger.js";
 import { ProgressBar, Badge, IconButton } from "../ui/primitives.jsx";
@@ -155,16 +155,22 @@ export function DebtCard({ debt, currency = "BOB", onDelete, onSimulate, onPay, 
   );
 }
 
+const INSIGHT_LOOK = {
+  danger: { icon: CircleAlert, tone: "bg-brick/10 text-brick" },
+  warning: { icon: TriangleAlert, tone: "bg-ochre/15 text-ochre-ink" },
+  positive: { icon: Lightbulb, tone: "bg-teal/10 text-teal" },
+};
+
 export function InsightCard({ insight, action }) {
-  const border = insight.level === "danger" ? "border-l-brick" : insight.level === "warning" ? "border-l-ochre" : "border-l-teal";
-  const icon = insight.level === "danger" ? "🔴" : insight.level === "warning" ? "🟡" : "💡";
+  const { icon: Icon, tone } = INSIGHT_LOOK[insight.level] || INSIGHT_LOOK.positive;
   return (
-    <div className={`border-l-4 ${border} pl-3 py-1`}>
-      <div className="font-medium text-sm">
-        {icon} {insight.title}
+    <div className="flex gap-3">
+      <span aria-hidden="true" className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${tone}`}><Icon size={17} /></span>
+      <div className="min-w-0">
+        <div className="font-medium text-sm">{insight.title}</div>
+        <div className="text-ink-soft text-sm mt-0.5">{insight.detail}</div>
+        {action}
       </div>
-      <div className="text-ink-soft text-sm mt-0.5">{insight.detail}</div>
-      {action}
     </div>
   );
 }

@@ -95,22 +95,22 @@ export function UserMenu() {
 
   // Modo local de desarrollo (sin cuenta ni invitado): solo Configuración.
   if (!auth.user && !auth.guest) {
-    return <Link to="/configuracion" aria-label="Configuración" className="h-10 w-10 grid place-items-center rounded text-ink-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"><Settings size={20} aria-hidden="true" /></Link>;
+    return <Link to="/configuracion" aria-label="Configuración" className="h-11 w-11 grid place-items-center rounded text-ink-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"><Settings size={20} aria-hidden="true" /></Link>;
   }
 
   const item = "flex items-center gap-3 rounded px-3 min-h-[44px] text-sm w-full focus-visible:outline-none";
   return <div ref={rootRef} className="relative">
-    <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} aria-label={auth.guest ? "Menú del modo invitado" : `Cuenta de ${name}`} onClick={() => setOpen((value) => !value)} className="h-10 w-10 grid place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+    <button type="button" aria-expanded={open} aria-controls={menuId} aria-label={auth.guest ? "Menú del modo invitado" : `Cuenta de ${name}`} onClick={() => setOpen((value) => !value)} className="h-11 w-11 grid place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
       <span className={`rounded-full ${auth.guest ? "" : "ring-2 ring-honey ring-offset-2 ring-offset-paper"}`}><Avatar name={name} avatarUrl="" size={30} guest={auth.guest} /></span>
     </button>
-    {open ? <div id={menuId} role="menu" className="absolute right-0 top-12 w-64 rounded-lg border border-line bg-paper shadow-card p-1.5 z-50 origin-top-right animate-pop-in">
+    {open ? <div id={menuId} className="absolute right-0 top-12 w-64 rounded-lg border border-line bg-paper shadow-card p-1.5 z-50 origin-top-right animate-pop-in">
       <div className="px-3 py-2.5 border-b border-line mb-1">
         <p className="font-medium text-sm truncate">{name}</p>
         <p className="text-xs text-ink-soft truncate">{auth.guest ? "Modo invitado · datos en este navegador" : email}</p>
       </div>
-      {cloud.available ? <button role="menuitem" type="button" onClick={cloud.save} disabled={cloud.working} className={`${item} text-teal font-medium hover:bg-teal/10 focus-visible:bg-teal/10`}><CloudUpload size={17} aria-hidden="true" />{cloud.working ? "Abriendo Google…" : "Guardar en la nube"}</button> : null}
-      <Link role="menuitem" to="/configuracion" onClick={() => setOpen(false)} className={`${item} hover:bg-paper-raised focus-visible:bg-paper-raised`}><Settings size={17} aria-hidden="true" className="text-ink-soft" />Configuración</Link>
-      <button role="menuitem" type="button" onClick={() => { setOpen(false); exit(); }} disabled={busy} className={`${item} text-brick hover:bg-brick/10 focus-visible:bg-brick/10 disabled:opacity-60`}><LogOut size={17} aria-hidden="true" />{busy ? "Cerrando sesión…" : label}</button>
+      {cloud.available ? <button type="button" onClick={cloud.save} disabled={cloud.working} className={`${item} text-teal font-medium hover:bg-teal/10 focus-visible:bg-teal/10`}><CloudUpload size={17} aria-hidden="true" />{cloud.working ? "Abriendo Google…" : "Guardar en la nube"}</button> : null}
+      <Link to="/configuracion" onClick={() => setOpen(false)} className={`${item} hover:bg-paper-raised focus-visible:bg-paper-raised`}><Settings size={17} aria-hidden="true" className="text-ink-soft" />Configuración</Link>
+      <button type="button" onClick={() => { setOpen(false); exit(); }} disabled={busy} className={`${item} text-brick hover:bg-brick/10 focus-visible:bg-brick/10 disabled:opacity-60`}><LogOut size={17} aria-hidden="true" />{busy ? "Cerrando sesión…" : label}</button>
     </div> : null}
     {dialog}
   </div>;
