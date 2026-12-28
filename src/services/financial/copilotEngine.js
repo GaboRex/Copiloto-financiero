@@ -3,7 +3,7 @@ import { startOfMonth } from "./format.js";
 import { evaluatePurchase } from "./purchaseAdvisor.js";
 import { estimateGoalCompletion, getMonthlyNeeded, getSavingsPlans, goalProgress } from "./goals.js";
 import { fmtBs, fmtPct } from "./format.js";
-import { getMonthPace } from "./pace.js";
+import { getMonthPace, PACE_LEVEL_LABEL } from "./pace.js";
 
 export function parseLocalizedAmount(value) {
   const raw = String(value ?? "").replace(/\s/g, "");
@@ -103,9 +103,9 @@ export function answerQuestion(state, question, referenceDate = new Date()) {
   if (includesAny(q, ["cómo voy", "como voy", "ritmo", "cómo me va", "como me va", "por día", "por dia", "límite diario", "limite diario"])) {
     const pace = getMonthPace(state, referenceDate);
     if (!pace.available) return "Para ver tu ritmo del mes necesito al menos una cuenta con saldo.";
-    const status = { con_margen: "Vas bien", al_dia: "Vas al día", adelantado: "Vas un poco adelantado, pero se puede equilibrar", riesgo: "A este ritmo no llegas a fin de mes", excedido: "Ya usaste lo planeado para el día a día", sin_margen: "Después de tus pagos fijos no queda margen este mes" }[pace.status];
+    const status = { con_margen: "vas bien", al_dia: "vas al día", adelantado: "vas un poco adelantado, pero se puede equilibrar", riesgo: "a este ritmo no llegas a fin de mes", excedido: "ya usaste lo planeado para el día a día", sin_margen: "después de tus pagos fijos no queda margen este mes" }[pace.status];
     const perDay = pace.status === "excedido" || pace.status === "sin_margen" ? "" : ` Para llegar bien, puedes gastar unos ${fmtBs(pace.perDay, currency)} por día durante ${pace.daysLeft} días.`;
-    return `${status}. Llevas ${fmtBs(pace.spent, currency)} en el día a día de ${fmtBs(pace.plan, currency)} planeados (día ${pace.day} de ${pace.daysInMonth}).${perDay}`;
+    return `${PACE_LEVEL_LABEL[pace.level]}: ${status}. Llevas ${fmtBs(pace.spent, currency)} en el día a día de ${fmtBs(pace.plan, currency)} planeados (día ${pace.day} de ${pace.daysInMonth}).${perDay}`;
   }
 
   if (includesAny(q, ["disponible", "cuánto tengo", "cuanto tengo", "saldo real"])) return `Tienes ${fmtBs(cash.available, currency)} disponibles después de reservar ${fmtBs(cash.committed, currency)} para compromisos de los próximos 30 días.`;

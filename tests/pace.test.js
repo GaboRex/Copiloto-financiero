@@ -108,3 +108,11 @@ test("al pasarse del plan dice por cuánto y en qué se fue más", () => {
   assert.deepEqual(pace.topCategory, { id: "alimentacion", name: "Alimentación", total: 1500 });
   assert.equal(getMonthPace(stateWith([]), at(10)).topCategory, null);
 });
+
+test("el estado se resume en tres niveles; crítico solo si el plan ya se pasó", () => {
+  const level = (amount, day) => getMonthPace(stateWith([gasto("g", `2026-12-0${Math.min(day, 9)}`, amount)]), at(day));
+  assert.deepEqual([level(100, 9).status, level(100, 9).level], ["con_margen", "perfecto"]);
+  assert.deepEqual([level(3000, 9).status, level(3000, 9).level], ["riesgo", "atencion"]);
+  assert.deepEqual([level(3000, 3).status, level(3000, 3).level], ["adelantado", "atencion"]);
+  assert.deepEqual([level(4600, 9).status, level(4600, 9).level], ["excedido", "critico"]);
+});
