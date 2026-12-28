@@ -16,20 +16,28 @@ test("por defecto se muestra todo, también en datos guardados antes del cambio"
 });
 
 test("se ocultan tarjetas conocidas, sin repetir, y sobreviven a recargar", () => {
-  const state = hide(buildEmptyState(), ["insights", "comparison", "insights", "no-existe"]);
-  assert.deepEqual(state.hiddenAnalysisCards, ["comparison", "insights"]);
-  assert.deepEqual(migrateState(JSON.parse(JSON.stringify(state))).hiddenAnalysisCards, ["comparison", "insights"]);
+  const state = hide(buildEmptyState(), ["insights", "income_statement", "insights", "no-existe"]);
+  assert.deepEqual(state.hiddenAnalysisCards, ["income_statement", "insights"]);
+  assert.deepEqual(migrateState(JSON.parse(JSON.stringify(state))).hiddenAnalysisCards, ["income_statement", "insights"]);
   // Guardar sin cambios no genera otra escritura.
-  assert.equal(hide(state, ["insights", "comparison"]), state);
+  assert.equal(hide(state, ["insights", "income_statement"]), state);
   assert.deepEqual(hide(state, []).hiddenAnalysisCards, []);
 });
 
+test("las tarjetas unidas solo empiezan ocultas si se habían ocultado todas las que reúnen", () => {
+  const hiddenFrom = (list) => migrateState({ accounts: [], hiddenAnalysisCards: list }).hiddenAnalysisCards;
+  assert.deepEqual(hiddenFrom(["comparison", "expected_month", "rolling_projection"]), []);
+  assert.deepEqual(hiddenFrom(["comparison", "category_trends", "insights"]), ["month_comparison", "insights"]);
+  assert.deepEqual(hiddenFrom(["expected_month", "month_end_projection", "rolling_projection"]), ["outlook"]);
+  assert.deepEqual(hiddenFrom(["month_comparison", "outlook"]), ["month_comparison", "outlook"]);
+});
+
 test("el modo demostración y borrar datos conservan la preferencia", () => {
-  const state = hide(buildEmptyState(), ["comparison"]);
+  const state = hide(buildEmptyState(), ["income_statement"]);
   const demo = financeReducer(state, { type: "LOAD_DEMO_DATA" });
-  assert.deepEqual(demo.hiddenAnalysisCards, ["comparison"]);
-  assert.deepEqual(financeReducer(demo, { type: "RESTORE_USER_DATA" }).hiddenAnalysisCards, ["comparison"]);
-  assert.deepEqual(financeReducer(state, { type: "CLEAR_FINANCIAL_DATA" }).hiddenAnalysisCards, ["comparison"]);
+  assert.deepEqual(demo.hiddenAnalysisCards, ["income_statement"]);
+  assert.deepEqual(financeReducer(demo, { type: "RESTORE_USER_DATA" }).hiddenAnalysisCards, ["income_statement"]);
+  assert.deepEqual(financeReducer(state, { type: "CLEAR_FINANCIAL_DATA" }).hiddenAnalysisCards, ["income_statement"]);
 });
 
 // Cliente de Supabase mínimo sobre el Postgres embebido.
@@ -47,9 +55,9 @@ test("Supabase guarda la preferencia por usuario, sin mezclarla entre cuentas", 
   const repository = createSupabaseFinanceRepository(sandboxClient(db, ana), ana);
   const previousState = await repository.load();
   assert.deepEqual(previousState.hiddenAnalysisCards, []);
-  await repository.apply({ action: {}, previousState, nextState: hide(previousState, ["comparison", "insights"]) });
+  await repository.apply({ action: {}, previousState, nextState: hide(previousState, ["income_statement", "insights"]) });
 
-  assert.deepEqual((await repository.load()).hiddenAnalysisCards, ["comparison", "insights"]);
+  assert.deepEqual((await repository.load()).hiddenAnalysisCards, ["income_statement", "insights"]);
   assert.deepEqual((await createSupabaseFinanceRepository(sandboxClient(db, beto), beto).load()).hiddenAnalysisCards, []);
   await assert.rejects(rpc(db, ana, "save_analysis_preferences", { p_hidden: {} }), (error) => error.code === "22023");
 });

@@ -19,6 +19,13 @@ export function fmtBs(v, currency = "BOB") {
   }).format(Number.isFinite(n) ? n : 0);
 }
 
+// Sin centavos, para leer gráficos y titulares de un vistazo. Los detalles usan fmtBs.
+export function fmtBsCorto(v, currency = "BOB") {
+  const n = Number(v);
+  if (!Number.isFinite(n) || (n !== 0 && Math.abs(n) < 10)) return fmtBs(n, currency);
+  return new Intl.NumberFormat("es-BO", { style: "currency", currency: normalizeCurrency(currency), minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
+}
+
 export function fmtPct(v, digits = 0) {
   const n = Number(v);
   return `${(Number.isFinite(n) ? n * 100 : 0).toFixed(digits)}%`;

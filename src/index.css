@@ -95,6 +95,10 @@ body {
 .tab-panel { animation: cf-tab-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { .tab-panel { animation: none; } }
 
+/* Torta de Análisis: gira hasta su lugar al cambiar de vista o periodo. */
+@keyframes donut-in { from { opacity: 0; transform: rotate(-50deg) scale(0.94); } to { opacity: 1; transform: none; } }
+.donut-in { animation: donut-in 480ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
 /* Esqueleto de carga */
 .skeleton {
   background: linear-gradient(90deg, rgb(var(--paper-raised)) 0%, rgb(var(--paper)) 50%, rgb(var(--paper-raised)) 100%);

@@ -1,7 +1,7 @@
 // Datos de los reportes de Análisis. Son funciones puras: cada gráfico recibe lo que
 // necesita ya calculado, así se pueden reutilizar en otras pantallas.
-import { addDays, addMonths, endOfMonth, fmtRango, localDateString, parseDate, startOfMonth } from "./format.js";
-import { getExpectedIncomes, getIncomeAndExpenses, getOperationalTransactions, getSpendableBalance, getUpcomingCommitments, summarizePeriod } from "./calculations.js";
+import { addDays, addMonths, daysBetweenInclusive, endOfMonth, fmtRango, localDateString, parseDate, startOfMonth } from "./format.js";
+import { getExpectedIncomes, getIncomeAndExpenses, getMonthlyComparison, getOperationalTransactions, getSpendableBalance, getUpcomingCommitments, projectCashFlow, summarizePeriod } from "./calculations.js";
 import { isSpendingAccount } from "./ledger.js";
 import { paysRecurring } from "./recurring.js";
 
@@ -66,6 +66,82 @@ export function getInflowsOutflows(state, start, end) {
     ingresosPorCategoria: byCategory(state, transactions.filter((item) => item.type === "ingreso")),
     gastosPorCategoria: byCategory(state, transactions.filter((item) => item.type === "gasto")),
   };
+}
+
+// El periodo anterior para comparar. Si el actual sigue en curso, se corta a los mismos
+// días transcurridos: medio mes no se compara con un mes entero.
+export function getPreviousRange(period, offset = 0, referenceDate = new Date()) {
+  const current = getPeriodRange(period, offset, referenceDate);
+  const previous = getPeriodRange(period, offset - 1, referenceDate);
+  const today = parseDate(localDateString(referenceDate));
+  if (today < current.start || today >= current.end) return { ...previous, partial: false };
+  const end = addDays(previous.start, daysBetweenInclusive(current.start, today) - 1);
+  return { ...previous, end: end < previous.end ? end : previous.end, partial: end < previous.end };
+}
+
+// Detalle de una categoría: cuánto cambió frente al periodo anterior y sus movimientos más grandes.
+export function getCategoryDetail(state, type, categoryId, period, offset = 0, referenceDate = new Date(), limit = 3) {
+  const pick = ({ start, end }) => getIncomeAndExpenses(state, start, end).filter((item) => item.type === type && item.category === categoryId);
+  const previousRange = getPreviousRange(period, offset, referenceDate);
+  const movements = pick(getPeriodRange(period, offset, referenceDate));
+  const previousMovements = pick(previousRange);
+  const total = sum(movements, (item) => item.amount);
+  const previous = sum(previousMovements, (item) => item.amount);
+  return {
+    total, previous, difference: round(total - previous), previousRange, count: movements.length,
+    top: [...movements].sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, limit),
+  };
+}
+
+/* ---- Frente al mes pasado ---- */
+
+// Acumulado día a día de este mes y del anterior. `actual` queda vacío después de hoy.
+// Como toda comparación, deja fuera los saldos iniciales.
+export function getMonthRace(state, type = "gasto", referenceDate = new Date()) {
+  const today = parseDate(localDateString(referenceDate));
+  const start = startOfMonth(today);
+  const previousStart = addMonths(start, -1);
+  const byDay = (from, to) => {
+    const days = Array(32).fill(0);
+    getOperationalTransactions(state, from, to).filter((item) => item.type === type)
+      .forEach((item) => { days[parseDate(localDateString(item.date)).getDate()] += Number(item.amount) || 0; });
+    return days;
+  };
+  const currentDays = byDay(start, today);
+  const previousDays = byDay(previousStart, endOfMonth(previousStart));
+  const lastDay = endOfMonth(today).getDate();
+  const previousLastDay = endOfMonth(previousStart).getDate();
+  let actual = 0;
+  let anterior = 0;
+  const points = Array.from({ length: Math.max(lastDay, previousLastDay) }, (_, index) => {
+    const day = index + 1;
+    actual = round(actual + currentDays[day]);
+    anterior = round(anterior + previousDays[day]);
+    return { day, actual: day <= today.getDate() ? actual : null, anterior: day <= previousLastDay ? anterior : null };
+  });
+  // El último día del mes se compara con el mes anterior completo, igual que getMonthlyComparison.
+  const sameDay = today.getDate() === lastDay ? previousLastDay : Math.min(today.getDate(), previousLastDay);
+  const current = round(currentDays.reduce((total, value) => total + value, 0));
+  const previous = points[sameDay - 1].anterior;
+  return {
+    points, today: today.getDate(), current, previous, difference: round(current - previous),
+    previousTotal: anterior, hasCurrent: current > 0, hasPrevious: anterior > 0,
+    currentMonth: monthName(start), previousMonth: monthName(previousStart),
+  };
+}
+
+// Qué subió y qué bajó por categoría de gasto en los mismos días, por tamaño del cambio en dinero.
+export function getCategoryChanges(state, referenceDate = new Date()) {
+  const { current, previous } = getMonthlyComparison(state, referenceDate);
+  const totals = (range) => new Map(byCategory(state, getOperationalTransactions(state, range.start, range.end).filter((item) => item.type === "gasto")).map((item) => [item.categoryId, item]));
+  const now = totals(current);
+  const before = totals(previous);
+  if (!now.size || !before.size) return [];
+  return [...new Set([...now.keys(), ...before.keys()])].map((categoryId) => {
+    const amount = now.get(categoryId)?.amount || 0;
+    const previousAmount = before.get(categoryId)?.amount || 0;
+    return { categoryId, name: (now.get(categoryId) || before.get(categoryId)).name, current: amount, previous: previousAmount, difference: round(amount - previousAmount) };
+  }).sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
 }
 
 /* ---- Estado de resultados ---- */
@@ -137,8 +213,6 @@ export function getExpectedMonth(state, referenceDate = new Date()) {
   const start = startOfMonth(today);
   const end = endOfMonth(today);
   const transactions = getOperationalTransactions(state, start, end);
-  // El saldo inicial no es sueldo cobrado: no descuenta del ingreso estimado.
-  const collected = sum(transactions.filter((item) => item.type === "ingreso"), (item) => item.amount);
   const received = summarizePeriod(state, start, end).ingresos;
   const spent = sum(transactions.filter((item) => item.type === "gasto"), (item) => item.amount);
 
@@ -151,12 +225,7 @@ export function getExpectedMonth(state, referenceDate = new Date()) {
   const recurringIncomes = new Map((state.recurringIncomes || []).map((item) => [item.id, item]));
   const incomes = getExpectedIncomes(state, today, end).flatMap((item) => {
     const source = recurringIncomes.get(item.sourceId);
-    // Ingreso estimado en la proyección: solo falta lo que no se haya cobrado ya este mes.
-    if (!source) {
-      if ((state.financialSettings?.projection?.incomeFrequency || "mensual") !== "mensual") return [item];
-      const pending = round(item.amount - collected);
-      return pending > 0 ? [{ ...item, amount: pending }] : [];
-    }
+    if (!source) return [item];
     const alreadyReceived = (source.frequency || "mensual") === "mensual"
       && transactions.some((transaction) => transaction.type === "ingreso" && paysRecurring(transaction, source));
     return alreadyReceived ? [] : [item];
@@ -170,5 +239,45 @@ export function getExpectedMonth(state, referenceDate = new Date()) {
     end, balance, received, spent, incomes, payments, pendingIncome, pendingPayments,
     free: round(balance + pendingIncome - pendingPayments),
     hasPlan: incomes.length + payments.length > 0,
+  };
+}
+
+/* ---- Lo que viene ---- */
+
+// Saldo día a día desde hoy hasta fin de mes ("mes") o durante 30 días ("30"). Usa los mismos
+// cobros, pagos y gasto variable que projectCashFlow, así que termina en su mismo saldo; el
+// gasto del día a día se reparte entre los días en vez de caer todo al final. Si faltan datos
+// para la proyección, muestra lo que sí se conoce e indica en `missing` qué falta.
+export function getOutlook(state, horizon = "mes", referenceDate = new Date()) {
+  const projection = projectCashFlow(state, { mode: horizon === "mes" ? "month_end" : "rolling_30", referenceDate });
+  const start = parseDate(projection.startDate);
+  const end = parseDate(projection.endDate);
+  const incomes = getExpectedIncomes(state, start, end);
+  const payments = getUpcomingCommitments(state, 30, start, end);
+  const settings = state.financialSettings?.projection || {};
+  const variable = Math.max(0, round((Number(settings.expectedVariableExpenses) || 0) * (projection.days / 30)));
+  const initial = getSpendableBalance(state);
+  const pendingIncome = sum(incomes, (item) => item.amount);
+  const pendingPayments = sum(payments, (item) => item.amount);
+
+  const events = new Map();
+  [...incomes.map((item) => ({ ...item, delta: item.amount })), ...payments.map((item) => ({ ...item, delta: -item.amount }))].forEach((item) => {
+    const key = localDateString(item.date);
+    events.set(key, [...(events.get(key) || []), { id: item.id, name: item.name, delta: item.delta }]);
+  });
+  let fixed = initial;
+  const points = Array.from({ length: projection.days }, (_, index) => {
+    const date = localDateString(addDays(start, index));
+    const today = events.get(date) || [];
+    fixed = round(fixed + sum(today, (item) => item.delta));
+    return { date, balance: round(fixed - (variable * (index + 1)) / projection.days), events: today };
+  });
+  const lowest = points.reduce((minimum, point) => (point.balance < minimum.balance ? point : minimum), points[0]);
+  return {
+    available: (state.accounts || []).some(isSpendingAccount),
+    missing: projection.missing, confidenceIssues: projection.confidenceIssues,
+    startDate: projection.startDate, endDate: projection.endDate, days: projection.days,
+    initial, pendingIncome, pendingPayments, variable, points, lowest, incomes, payments,
+    end: round(initial + pendingIncome - pendingPayments - variable),
   };
 }
