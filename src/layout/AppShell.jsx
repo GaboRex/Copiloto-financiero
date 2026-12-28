@@ -3,7 +3,7 @@ import { Outlet, NavLink, useLocation } from "react-router-dom";
 import { WalletCards } from "lucide-react";
 import { useFinanceState } from "../context/FinanceContext.jsx";
 import { GuestBanner, UserMenu } from "../components/UserMenu.jsx";
-import { PageSkeleton } from "../components/PageSkeleton.jsx";
+import { Bone, PageSkeleton } from "../components/PageSkeleton.jsx";
 import { SiteFooter } from "../components/SiteFooter.jsx";
 import { useStoredFlag } from "../hooks/useStoredFlag.js";
 import { Sidebar } from "./Sidebar.jsx";
@@ -30,14 +30,15 @@ function MobileHeaderTitle({ isHome }) {
   </div>;
 }
 
-export function AppShell() {
+// `loading`: el marco completo mientras llegan los datos, con el esqueleto de la sección abierta.
+export function AppShell({ loading = false }) {
   const location = useLocation();
   const isHome = location.pathname === "/";
   const [menuHidden, setMenuHidden] = useStoredFlag("copiloto-financiero:menu-oculto");
   return (
     <div className="min-h-screen flex">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">Ir al contenido</a>
-      <Sidebar collapsed={menuHidden} onToggle={() => setMenuHidden(!menuHidden)} />
+      <Sidebar loading={loading} collapsed={menuHidden} onToggle={() => setMenuHidden(!menuHidden)} />
       <div className="flex-1 flex flex-col min-w-0">
         <header className={`md:hidden sticky top-0 z-30 flex items-center justify-between gap-3 pl-4 pr-2 py-1.5 bg-paper/95 backdrop-blur pt-[max(0.375rem,env(safe-area-inset-top))] ${isHome ? "" : "border-b border-line"}`}>
           <MobileHeaderTitle isHome={isHome} />
@@ -45,7 +46,7 @@ export function AppShell() {
               Cuentas ya está en la tarjeta del saldo, así que el encabezado queda limpio. */}
           <nav aria-label="Accesos secundarios" className="flex items-center gap-1">
             {!isHome ? <NavLink to="/cuentas" className={headerLink} aria-label="Cuentas"><WalletCards size={20} aria-hidden="true" /></NavLink> : null}
-            <UserMenu />
+            {loading ? <span aria-hidden="true" className="grid h-11 w-11 place-items-center"><Bone className="h-[30px] w-[30px] !rounded-full" /></span> : <UserMenu />}
           </nav>
         </header>
         <main id="contenido" tabIndex={-1} className={`flex-1 flex flex-col focus:outline-none px-4 py-5 md:px-8 md:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 w-full mx-auto ${menuHidden ? "max-w-5xl md:max-w-6xl" : "max-w-5xl"}`}>
@@ -53,13 +54,13 @@ export function AppShell() {
           {/* La clave por ruta reinicia la animación de entrada en cada cambio de página. */}
           <div key={location.pathname} className="animate-fade-in-up">
             {/* Mientras llega una página diferida, el marco (barra y encabezado) sigue visible. */}
-            <Suspense fallback={<PageSkeleton />}>
+            {loading ? <PageSkeleton /> : <Suspense fallback={<PageSkeleton />}>
               <Outlet />
-            </Suspense>
+            </Suspense>}
           </div>
           {/* El chat del Copiloto ocupa toda la pantalla: sin pie de página.
               En páginas cortas, mt-auto lo lleva al fondo en vez de dejarlo flotando. */}
-          {location.pathname !== "/copiloto" ? <SiteFooter className="mt-auto pt-12" /> : null}
+          {!loading && location.pathname !== "/copiloto" ? <SiteFooter className="mt-auto pt-12" /> : null}
         </main>
       </div>
       <BottomNav />

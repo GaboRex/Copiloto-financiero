@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { safeReturnPath, supabase } from "../services/supabase/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { LoadingScreen } from "../components/LoadingScreen.jsx";
 
 // Traduce los errores técnicos del canje OAuth a algo accionable.
 function describeError(error) {
@@ -38,7 +39,7 @@ export default function AuthCallback() {
     if (!code) setFailure({ message: "No recibimos el código de acceso.", detail: "missing_code" });
   }, [auth.user, auth.loading, navigate, params, oauthError, code]);
 
-  if (!failure) return <main className="min-h-screen grid place-items-center bg-paper"><p role="status">Completando el acceso seguro…</p></main>;
+  if (!failure) return <LoadingScreen text="Completando el acceso seguro…" />;
   return <main className="min-h-screen grid place-items-center bg-paper p-5"><div className="max-w-md text-center">
     <h1 className="font-display text-2xl">No pudimos completar el acceso</h1>
     <p role="alert" className="my-3 text-ink-soft">{failure.message}</p>

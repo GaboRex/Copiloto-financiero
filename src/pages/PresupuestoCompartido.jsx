@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CalendarDays, ExternalLink, Lock } from "lucide-react";
 import { ProgressBar } from "../components/ui/primitives.jsx";
+import { SharedBudgetSkeleton } from "../components/SharedBudgetSkeleton.jsx";
 import { SiteFooter } from "../components/SiteFooter.jsx";
 import { fmtBs } from "../services/financial/format.js";
 import { linkLabel } from "../services/financial/budgets.js";
@@ -50,7 +51,7 @@ export default function PresupuestoCompartido() {
       <Link to="/login" className="inline-flex items-center gap-2 rounded font-display font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
         <img src="/favicon.svg" alt="" width="28" height="28" className="rounded-md" />Copiloto Financiero
       </Link>
-      {state.status === "loading" ? <p role="status" className="mt-10 text-ink-soft">Cargando presupuesto…</p> : null}
+      {state.status === "loading" ? <SharedBudgetSkeleton /> : null}
       {state.status === "missing" || state.status === "error" ? <div className="mt-10 rounded-lg border border-line p-6 text-center">
         <Lock size={28} className="mx-auto text-ink-soft" aria-hidden="true" />
         <h1 className="mt-3 font-display text-xl font-semibold">{state.status === "missing" ? "Este link ya no está disponible" : "No pudimos abrir el presupuesto"}</h1>

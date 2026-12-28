@@ -21,8 +21,16 @@ export function DollarRatesCard({ aside = false }) {
         <p className="text-sm text-ink-soft">No pudimos traer la cotización. Revisa tu conexión e inténtalo de nuevo.</p>
         <Button size="sm" variant="secondary" onClick={refresh}>Reintentar</Button>
       </div>
-      : <div className="mt-3" role="status"><span className="sr-only">Cargando la cotización del dólar</span><div aria-hidden="true" className="flex flex-col gap-3"><div className="skeleton h-12" /><div className="skeleton h-10" /></div></div>}
+      : <RatesSkeleton aside={aside} />}
   </section>;
+}
+
+// Mismas filas y alturas que RatesBody, para que la tarjeta no crezca al llegar los datos.
+function RatesSkeleton({ aside }) {
+  return <div role="status"><span className="sr-only">Cargando la cotización del dólar</span><div aria-hidden="true">
+    <div className={`mt-3 md:grid md:grid-cols-2 md:gap-x-8 ${aside ? "xl:block" : ""}`}>{["h-[49px] md:h-[57px]", "h-[53px]"].map((height) => <div key={height} className={`flex items-center justify-between gap-3 border-b border-dotted border-line ${height}`}><div><div className="skeleton h-3 w-40" /><div className="skeleton mt-2 h-4 w-28" /></div><div className="skeleton h-5 w-20" /></div>)}</div>
+    <div className="skeleton mt-3 h-3 w-full max-w-xs" /><div className="skeleton mt-1.5 h-3 w-32 xl:hidden" /><div className="mt-2.5 flex h-11 items-center"><div className="skeleton h-4 w-44" /></div>
+  </div></div>;
 }
 
 function RatesBody({ aside, rates, open, onToggle }) {

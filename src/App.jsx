@@ -48,7 +48,8 @@ function ProtectedApplication() {
   const location = useLocation();
   const localMode = import.meta.env.VITE_DATA_MODE === "local";
 
-  if (auth.loading || meta.status === "loading") return <LoadingScreen />;
+  // El menú ya se puede usar mientras llegan los datos: cada sección muestra su esqueleto.
+  if (auth.loading || meta.status === "loading") return <AppShell loading />;
   if (!localMode && !auth.user && !auth.guest) return <Navigate to="/login" replace state={{ returnTo: `${location.pathname}${location.search}` }} />;
 
   // Usuario nuevo / no configurado: bienvenida -> configuración -> guía.

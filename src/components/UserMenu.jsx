@@ -117,11 +117,16 @@ export function UserMenu() {
 }
 
 // Escritorio: tarjeta de cuenta al pie de la barra lateral.
-export function SidebarAccount() {
+export function SidebarAccount({ loading = false }) {
   const { auth, name, email, avatarUrl } = useIdentity();
   const { exit, busy, dialog, label } = useSessionExit();
   const cloud = useSaveToCloud();
-  if (!auth.user && !auth.guest) return null;
+  if (!auth.user && !auth.guest && !(loading && auth.loading)) return null;
+  // Mismo alto que la tarjeta con datos: el nombre del perfil todavía no llegó.
+  if (loading) return <div aria-hidden="true" className="mt-2 rounded border border-line p-2.5">
+    <div className="flex h-9 items-center gap-2.5 px-0.5"><div className="skeleton h-8 w-8 shrink-0 !rounded-full" /><div className="flex-1"><div className="skeleton h-3.5 w-24" /><div className="skeleton mt-1.5 h-3 w-32" /></div></div>
+    <div className="skeleton mt-2 h-9" />{cloud.available ? <div className="skeleton mt-2 h-9" /> : null}
+  </div>;
   return <div className="mt-2 rounded border border-line bg-paper-raised/50 p-2.5">
     <div className="flex items-center gap-2.5 px-0.5">
       <Avatar name={name} avatarUrl={avatarUrl} size={32} guest={auth.guest} />
