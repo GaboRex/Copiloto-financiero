@@ -57,6 +57,7 @@ export default function Privacidad() {
 
       <Section title="Dónde se guardan y quién los procesa">
         <p>Con cuenta, tus datos se guardan en una base de datos de <strong className="text-ink">Supabase</strong>, protegida para que cada usuario solo pueda acceder a sus propios registros. La aplicación se publica en <strong className="text-ink">Vercel</strong> y el inicio de sesión lo gestiona <strong className="text-ink">Google</strong> a través de Supabase. Estos proveedores procesan los datos solo para prestar su servicio.</p>
+        <p>Para mostrar la cotización del dólar, tu navegador descarga un archivo público alojado en <strong className="text-ink">GitHub Pages</strong>. No enviamos ningún dato tuyo en esa consulta, aunque GitHub, como cualquier sitio web, recibe tu dirección IP.</p>
         <p>En tu navegador guardamos la sesión iniciada y algunas preferencias (por ejemplo, el modo invitado). No usamos cookies de seguimiento ni herramientas de analítica publicitaria.</p>
       </Section>
 
