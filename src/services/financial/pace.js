@@ -15,6 +15,16 @@ export const PACE_TREND_MIN_DAY = 7;
 // Margen para decir "vas al día" (fracción del plan del mes).
 export const PACE_TOLERANCE = 0.05;
 
+// Tres niveles para leer el estado de un vistazo. Crítico es solo cuando el plan ya se
+// pasó o no hay margen; mientras se pueda corregir, es Atención.
+export const PACE_LEVEL = {
+  con_margen: "perfecto", al_dia: "perfecto",
+  adelantado: "atencion", riesgo: "atencion",
+  excedido: "critico", sin_margen: "critico",
+};
+
+export const PACE_LEVEL_LABEL = { perfecto: "Perfecto", atencion: "Atención", critico: "Crítico" };
+
 function sameMonthDay(value, monthStart, today) {
   const date = new Date(`${String(value).slice(0, 10)}T12:00:00`);
   return date >= monthStart && date <= new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
@@ -103,7 +113,7 @@ export function getMonthPace(state, referenceDate = new Date()) {
   return {
     available: true,
     source, capped, requested, plan, spent, expected, remaining, perDay, idealPerDay, margin, projected,
-    day, daysInMonth, daysLeft, trendReliable, status,
+    day, daysInMonth, daysLeft, trendReliable, status, level: PACE_LEVEL[status],
     excess: round(Math.max(0, spent - plan)),
     topCategory: getTopCategory(expenses, state.categories),
     progress: plan > 0 ? Math.min(1, spent / plan) : 1,

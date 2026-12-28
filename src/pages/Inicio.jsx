@@ -40,37 +40,33 @@ export default function Inicio() {
   // Registrar sin salir de Inicio: el saldo y la mascota responden al guardar.
   const [registering, setRegistering] = useState(null);
   const [celebrate, setCelebrate] = useState(0);
+  const firstSteps = !readiness.firstMovements.complete;
   const message = hasAccounts ? getHomeMessage(state) : null;
   // Lo que ya dice el Copiloto (o la tarjeta de primeros pasos) no se repite como recordatorio.
-  const quietReminders = !readiness.firstMovements.complete ? ["today", "inactive"] : message?.key === "hoy" ? ["today"] : [];
+  const quietReminders = firstSteps ? ["today", "inactive"] : message?.key === "hoy" ? ["today"] : [];
   const setPurchase = (open) => setParams(open ? { comprar: "1" } : {}, { replace: !open });
-  // Desde xl: el saldo a todo el ancho y debajo dos columnas (ritmo y mes; próximos pagos y dólar).
-  // El orden del código es el de lectura, así que en celular todo queda en una sola columna.
+  // Orden por lo que ayuda a decidir hoy: saldo, cuentas, ritmo, próximos pagos; luego el resumen
+  // del mes y el dólar. Desde xl son dos columnas leídas por filas, así que el orden no cambia.
   return <div className="flex flex-col gap-5 md:gap-6 stagger">
     <CopilotGreeting state={state} hasAccounts={hasAccounts} />
     {hasAccounts ? <AvailableHero state={state} message={message} celebrate={celebrate} onRegister={() => setRegistering("gasto")} onPurchase={() => setPurchase(true)} /> : null}
     {hasAccounts ? <AccountsStrip accounts={state.accounts} currency={state.profile.currency} /> : null}
-    <div className={`flex flex-col gap-5 md:gap-6 ${hasAccounts ? "xl:grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:items-start" : ""}`}>
-      <div className="flex min-w-0 flex-col gap-5 md:gap-6 empty:hidden">
-        {hasAccounts ? <MonthPaceCard /> : null}
-        <RemindersStack max={2} hide={quietReminders} />
-        <NotificationPrompt />
-        <InstallAppCard />
-        {!hasAccounts ? <Card><h2 className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</h2><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
-        {hasAccounts && !readiness.firstMovements.complete ? <FirstMovementsCard progress={readiness.firstMovements} onRegister={setRegistering} /> : null}
-        {showSummary ? <MonthSnapshot state={state} readiness={readiness} /> : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-5 md:gap-6">
-        {/* En pantallas angostas, los próximos pagos siguen dentro de los detalles. */}
-        {hasAccounts && showSummary ? <div className="hidden xl:block"><UpcomingPayments state={state} /></div> : null}
-        <DollarRatesCard aside={hasAccounts} />
-      </div>
+    <RemindersStack max={2} hide={quietReminders} />
+    {!hasAccounts ? <Card><h2 className="font-display text-lg font-semibold">Añade dónde guardas tu dinero</h2><p className="text-ink-soft text-sm mt-2">Necesitas al menos una cuenta de activo para calcular saldos y proyecciones.</p><Button className="mt-4" onClick={() => navigate("/cuentas")}>Añadir cuenta</Button></Card> : null}
+    <div className={`flex flex-col gap-5 md:gap-6 ${hasAccounts && showSummary ? "xl:grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:items-start" : ""}`}>
+      {hasAccounts ? <div className="flex min-w-0 flex-col gap-5 md:gap-6 empty:hidden">
+        {firstSteps ? <FirstMovementsCard progress={readiness.firstMovements} onRegister={setRegistering} /> : null}
+        <MonthPaceCard />
+      </div> : null}
+      {hasAccounts && showSummary ? <div className={`min-w-0 ${firstSteps ? "max-xl:hidden" : ""}`}><UpcomingPayments state={state} /></div> : null}
+      {showSummary ? <div className="min-w-0"><MonthSnapshot state={state} readiness={readiness} /></div> : null}
+      <div className="min-w-0"><DollarRatesCard aside={hasAccounts && showSummary} /></div>
     </div>
     {/* El resto, plegado: Inicio muestra lo esencial y los detalles quedan a un toque. */}
     {hasAccounts ? <section aria-label="Más detalles">
       <button type="button" onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails} aria-controls="inicio-detalles"
         className="w-full flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-2.5 min-h-[52px] text-sm font-medium transition hover:bg-paper-raised/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-        <span className="text-left">{showDetails ? "Ocultar detalles" : "Ver más de tu mes"}<span className="block text-xs font-normal text-ink-soft">Presupuestos, salud financiera<span className="xl:hidden">, cierre del mes y próximos pagos</span><span className="hidden xl:inline"> y cierre del mes</span></span></span>
+        <span className="text-left">{showDetails ? "Ocultar detalles" : "Ver más de tu mes"}<span className="block text-xs font-normal text-ink-soft">Presupuestos, salud financiera y cierre del mes</span></span>
         <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-ink-soft motion-safe:transition-transform motion-safe:duration-300 ${showDetails ? "rotate-180" : ""}`} />
       </button>
       {showDetails ? <div id="inicio-detalles" className="tab-panel mt-5 flex flex-col gap-5 md:gap-6">
@@ -78,6 +74,8 @@ export default function Inicio() {
         {showSummary ? <FinancialSummary state={state} navigate={navigate} readiness={readiness} /> : null}
       </div> : null}
     </section> : null}
+    <NotificationPrompt />
+    <InstallAppCard />
     <SectionGuide section="home" />
     <Modal open={Boolean(registering)} onClose={() => setRegistering(null)} title="Nuevo movimiento">{registering ? <TransactionForm key={registering} initialType={registering} onSuccess={() => { setRegistering(null); setCelebrate((count) => count + 1); }} /> : null}</Modal>
     <Modal open={purchaseOpen} onClose={() => setPurchase(false)} title="¿Puedo comprarlo?" size="lg"><PurchaseCheck onNavigate={() => setPurchase(false)} /></Modal>
@@ -163,20 +161,17 @@ function FinancialSummary({ state, navigate, readiness }) {
       <Card title="Salud financiera" action={<CardLink to="/analisis">Detalle</CardLink>}>{!health.available ? <MissingState title="Aún no disponible" text={`Falta: ${health.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=health")} /> : <><FinancialScoreGauge score={health.score} /><p className="text-sm text-ink-soft mt-3">{health.resumen}</p></>}</Card>
       <Card title="Cierre del mes" action={<CardLink to="/analisis">Cómo se calcula</CardLink>}>{!projection.available ? <MissingState title="Proyección aún no disponible" text={`Falta: ${projection.missing.join(", ")}.`} onClick={() => navigate("/analisis?config=projection")} /> : <><p className="text-xs text-ink-soft">Saldo proyectado</p><div className="font-display text-3xl font-semibold tabular-nums mt-0.5">{fmtBs(projection.end, currency)}</div><p className="text-ink-soft text-sm mt-2">{fmtRango(projection.startDate, projection.endDate)} · {plural(projection.days, "día", "días")}</p><p className="text-ink-soft text-xs mt-1">{projection.confidenceIssues?.length ? `Es aproximado: falta ${projection.confidenceIssues.slice(0, 2).join(" y ")}.` : "Es una estimación con tus movimientos y pagos registrados."}</p></>}</Card>
     </div>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-      <div className="xl:hidden"><UpcomingPayments state={state} /></div>
-      <div className="xl:col-span-2"><Card title="Para tener en cuenta" action={<CardLink to="/analisis">Análisis</CardLink>}><InsightCard insight={getMainInsight(state)} /></Card></div>
-    </div>
+    <Card title="Para tener en cuenta" action={<CardLink to="/analisis">Análisis</CardLink>}><InsightCard insight={getMainInsight(state)} /></Card>
   </div>;
 }
 
 function UpcomingPayments({ state }) {
   const [showAll, setShowAll] = useState(false);
   const all = getUpcomingCommitments(state, 30);
-  const commitments = showAll ? all : all.slice(0, 4);
+  const commitments = showAll ? all : all.slice(0, 3);
   const total = all.reduce((sum, item) => sum + item.amount, 0);
   const currency = state.profile.currency;
-  return <Card title="Próximos pagos" action={all.length ? <span className="text-xs text-ink-soft tabular-nums">{fmtBs(total, currency)} en 30 días</span> : null}>{commitments.length === 0 ? <p className="text-ink-soft text-sm">No hay pagos próximos registrados.</p> : <ul className="flex flex-col">{commitments.map((item) => {
+  return <Card title="Próximos pagos" action={all.length ? <span className="text-xs text-ink-soft tabular-nums">{fmtBs(total, currency)} en 30 días</span> : null}>{commitments.length === 0 ? <><p className="text-ink-soft text-sm">Anota tu alquiler, cuotas o servicios y los descontamos de tu disponible.</p><Link to="/movimientos?nuevo=recurrente" className="-mx-2 -mb-2 mt-1 inline-flex items-center gap-0.5 rounded px-2 min-h-[44px] text-sm font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Añadir pago fijo<ChevronRight size={16} aria-hidden="true" /></Link></> : <ul className="flex flex-col">{commitments.map((item) => {
     const date = parseDate(item.date);
     return <li key={`${item.id}-${item.date}`} className="flex items-center gap-3 py-2 border-b border-dotted border-line last:border-none text-sm">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-raised text-center leading-none"><span><span className="block font-display font-semibold text-sm">{date.getDate()}</span><span className="block text-[11px] uppercase text-ink-soft mt-0.5">{date.toLocaleDateString("es-BO", { month: "short" }).replace(".", "")}</span></span></span>
@@ -184,7 +179,7 @@ function UpcomingPayments({ state }) {
       <span className="tabular-nums font-medium shrink-0">− {fmtBs(item.amount, currency)}</span>
     </li>;
   })}</ul>}
-    {all.length > 4 ? <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="mt-1 -mx-2 -mb-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-lg px-2 min-h-[44px] text-sm font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{showAll ? "Ver menos" : `Ver los ${all.length} pagos`}<ChevronDown size={18} aria-hidden="true" className={showAll ? "rotate-180" : ""} /></button> : null}
+    {all.length > 3 ? <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="mt-1 -mx-2 -mb-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-lg px-2 min-h-[44px] text-sm font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{showAll ? "Ver menos" : `Ver los ${all.length} pagos`}<ChevronDown size={18} aria-hidden="true" className={showAll ? "rotate-180" : ""} /></button> : null}
   </Card>;
 }
 
