@@ -32,10 +32,10 @@ export function PurchaseCheck({ onNavigate }) {
 
   return <div className="flex flex-col gap-4">
     <p className="text-sm text-ink-soft">Revisamos tu dinero disponible, compromisos, deudas, reserva y objetivos antes de responder.</p>
-    <form onSubmit={evaluate} className="grid grid-cols-[1fr_8.5rem] gap-3 items-end">
+    <form onSubmit={evaluate} className="grid min-[360px]:grid-cols-[minmax(0,1fr)_8.5rem] gap-3 items-end">
       <Field label="¿Qué quieres comprar?"><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Laptop" /></Field>
       <Field label={`Precio (${currency === "USD" ? "USD" : "Bs"})`}><Input type="number" min="0.01" step="0.01" value={price} onChange={(event) => { setPrice(event.target.value); setResult(null); }} required /></Field>
-      <Button type="submit" className="col-span-2">Evaluar compra</Button>
+      <Button type="submit" className="min-[360px]:col-span-2">Evaluar compra</Button>
     </form>
 
     {result ? <div className="flex flex-col gap-4 animate-fade-in-up" aria-live="polite">

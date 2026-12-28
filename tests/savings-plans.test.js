@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { financeReducer } from "../src/context/financeReducer.js";
-import { buildEmptyState } from "../src/data/mockData.js";
+import { buildEmptyState, buildDemoState } from "../src/data/mockData.js";
 import { getReserve, getUpcomingCommitments } from "../src/services/financial/calculations.js";
 import { getLinkableAccounts, getMonthlyNeeded, getSavingsPlans } from "../src/services/financial/goals.js";
 import { evaluatePurchase } from "../src/services/financial/purchaseAdvisor.js";
@@ -85,4 +85,15 @@ test("Supabase guarda la cuenta asociada y la fecha, y respeta a cada usuario", 
   assert.equal((await goals())[0].linkedAccountId, null);
   await assert.rejects(change("4", 0, { goals: [goal] }, other), "no se asocia la cuenta de otra persona");
   assert.deepEqual(await goals(other), []);
+});
+
+test("la reserva se mide igual antes y después de una compra, y dice si ya estaba corta", () => {
+  const demo = buildDemoState();
+  const today = new Date();
+  const result = evaluatePurchase(demo, 200, today);
+  // Lo anotado a mano solo respalda hasta el disponible: la compra baja la reserva en su precio, no en más.
+  assert.equal(result.reserveBefore, result.availableBefore);
+  assert.equal(result.reserveBefore - result.reserveAfter, 200);
+  assert.ok(result.reserveBefore < result.reserveTarget);
+  assert.match(result.explanation, /^Tu reserva ya está .* por debajo del mínimo y esta compra la bajaría a/);
 });

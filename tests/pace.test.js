@@ -99,3 +99,12 @@ test("un pago fijo anotado a mano no cuenta como gasto del día a día ni vuelve
   const withoutPayments = getMonthPace({ ...state, transactions: state.transactions.filter((item) => item.id === "ing" || item.id === "almuerzo") }, at(10));
   assert.ok(pace.plan >= withoutPayments.plan - 0.01);
 });
+
+test("al pasarse del plan dice por cuánto y en qué se fue más", () => {
+  const state = stateWith([gasto("g1", "2026-12-02", 1500, { category: "alimentacion" }), gasto("g2", "2026-12-08", 850, { category: "transporte" })], { expectedVariableExpenses: 2000 });
+  const pace = getMonthPace(state, at(10));
+  assert.equal(pace.status, "excedido");
+  assert.equal(pace.excess, 350);
+  assert.deepEqual(pace.topCategory, { id: "alimentacion", name: "Alimentación", total: 1500 });
+  assert.equal(getMonthPace(stateWith([]), at(10)).topCategory, null);
+});
