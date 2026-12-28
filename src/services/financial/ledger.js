@@ -1,3 +1,4 @@
+import { isDollarAccount } from "./currency.js";
 import { localDateString } from "./format.js";
 
 export const NON_OPERATING_ORIGINS = new Set([
@@ -119,22 +120,29 @@ export function buildAccountCreation(payload, createId, createdAt = new Date()) 
   return { account, openingTransaction };
 }
 
-export function buildTransfer(payload, accounts, createId, createdAt = new Date()) {
+export function buildTransfer(payload, accounts, createId, createdAt = new Date(), baseCurrency = "BOB") {
   const amount = Math.round((Number(payload.amount) || 0) * 100) / 100;
   const source = accounts.find((account) => account.id === payload.fromAccountId && isAssetAccount(account));
   // El destino puede ser otra cuenta de activo o una tarjeta (pagarla reduce su saldo utilizado).
   const destination = accounts.find((account) => account.id === payload.toAccountId && (isAssetAccount(account) || isCreditCard(account)));
   if (!(amount > 0) || !source || !destination || source.id === destination.id || Number(source.balance) < amount) return null;
+  // Entre bolivianos y dólares llega otro monto (`toAmount`), en la moneda del destino. La parte
+  // en dólares recuerda su valor en bolivianos: lo que de verdad se pagó o se recibió.
+  const dollars = { source: isDollarAccount(source, baseCurrency), destination: isDollarAccount(destination, baseCurrency) };
+  const crossed = dollars.source !== dollars.destination;
+  const received = crossed ? Math.round((Number(payload.toAmount) || 0) * 100) / 100 : amount;
+  if (!(received > 0)) return null;
   const transferGroupId = payload.transferGroupId || createId("transfer");
   const date = payload.date || localDateString(createdAt);
   const description = String(payload.description || "").trim() || (isCreditCard(destination) ? `Pago de ${destination.name}` : `Traspaso a ${destination.name}`);
-  const common = { type: "transferencia", amount, date, category: "transferencia", origin: "internal_transfer", generated: true, transferGroupId };
+  const common = { type: "transferencia", date, category: "transferencia", origin: "internal_transfer", generated: true, transferGroupId };
   return {
     source,
     destination,
     amount,
-    outgoing: { id: createId("tx"), ...common, description, accountId: source.id, linkedAccountId: source.id, balanceDelta: -amount },
-    incoming: { id: createId("tx"), ...common, description, accountId: destination.id, linkedAccountId: destination.id, balanceDelta: amount },
+    received,
+    outgoing: { id: createId("tx"), ...common, amount, ...(crossed && dollars.source ? { baseAmount: received } : {}), description, accountId: source.id, linkedAccountId: source.id, balanceDelta: -amount },
+    incoming: { id: createId("tx"), ...common, amount: received, ...(crossed && dollars.destination ? { baseAmount: amount } : {}), description, accountId: destination.id, linkedAccountId: destination.id, balanceDelta: received },
   };
 }
 

@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import { CheckCircle2, Pencil, Trash2, WalletCards } from "lucide-react";
-import { useFinanceDispatch, useFinanceState } from "../context/FinanceContext.jsx";
+import { useFinanceDispatch, useLedgerState } from "../context/FinanceContext.jsx";
 import { AccountForm } from "../components/finance/AccountForm.jsx";
 import { Button, Card, IconButton, Modal } from "../components/ui/primitives.jsx";
 import { fmtBs } from "../services/financial/format.js";
+import { baseCurrency, isDollarAccount } from "../services/financial/currency.js";
 import { getBlockingMovements } from "../services/financial/ledger.js";
 import { OnboardingProgress } from "./OnboardingProgress.jsx";
 
 export function FinancialSetup({ onBack, onContinue }) {
-  const state = useFinanceState();
+  const state = useLedgerState();
   const dispatch = useFinanceDispatch();
   const [editing, setEditing] = useState(null);
   const hasAccount = state.accounts.length > 0;
@@ -34,7 +35,7 @@ export function FinancialSetup({ onBack, onContinue }) {
                 <div key={account.id} className="flex items-center justify-between gap-2 rounded bg-paper-raised p-3 text-sm">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2"><CheckCircle2 size={15} aria-hidden="true" className="shrink-0 text-teal" /><span className="min-w-0 break-words">{account.name}</span></div>
-                    <div className="pl-[23px] font-medium tabular-nums">{fmtBs(account.type === "tarjeta_credito" ? Math.abs(account.balance) : account.balance, state.profile.currency)}</div>
+                    <div className="pl-[23px] font-medium tabular-nums">{fmtBs(account.type === "tarjeta_credito" ? Math.abs(account.balance) : account.balance, isDollarAccount(account, baseCurrency(state)) ? "USD" : state.profile.currency)}</div>
                   </div>
                   <div className="flex shrink-0 -mr-2">
                     <IconButton onClick={() => setEditing(account)} label={`Editar ${account.name}`}><Pencil size={16} aria-hidden="true" /></IconButton>

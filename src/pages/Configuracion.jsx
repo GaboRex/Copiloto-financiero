@@ -7,6 +7,7 @@ import { GuideCarousel } from "../onboarding/GuideCarousel.jsx";
 import { SectionGuide } from "../components/SectionGuide.jsx";
 import { Link } from "react-router-dom";
 import { hasFinancialData } from "../services/financial/calculations.js";
+import { getDollarAccounts } from "../services/financial/currency.js";
 import { fmtBs } from "../services/financial/format.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { createFinanceRepository } from "../repositories/factory.js";
@@ -31,6 +32,7 @@ export default function Configuracion() {
   const [editando, setEditando] = useState(false);
   const [guiaAbierta, setGuiaAbierta] = useState(false);
   const [dataError, setDataError] = useState("");
+  const [currencyError, setCurrencyError] = useState("");
 
   return (
     <div className="flex flex-col gap-5 max-w-md">
@@ -43,6 +45,11 @@ export default function Configuracion() {
             submitLabel="Guardar cambios"
             onSubmit={(data) => {
               const currencyChanged = data.currency !== state.profile.currency;
+              if (currencyChanged && getDollarAccounts(state).length) {
+                setCurrencyError("Tienes cuentas en dólares, así que tu moneda principal debe seguir en bolivianos. Para cambiarla, primero elimina esas cuentas.");
+                return;
+              }
+              setCurrencyError("");
               if (currencyChanged && hasFinancialData(state)) {
                 const accepted = window.confirm(`Cambiarás la moneda principal de ${state.profile.currency} a ${data.currency} sin convertir los importes existentes. Los valores conservarán su número y quedará un registro del cambio. ¿Continuar?`);
                 if (!accepted) return;
@@ -66,6 +73,8 @@ export default function Configuracion() {
           </div>
         )}
       </Card>
+
+      {editando && currencyError ? <p role="alert" className="rounded-lg bg-brick/10 px-3 py-2 text-sm text-brick">{currencyError}</p> : null}
 
       <Card title="Cuentas y saldos">
         <p className="text-sm text-ink-soft mb-3">Edita cuentas, tarjetas y registra ajustes de saldo con historial.</p>

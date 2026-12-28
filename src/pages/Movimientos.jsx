@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarClock, FileUp, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useFinanceDispatch, useFinanceState } from "../context/FinanceContext.jsx";
+import { useFinanceDispatch, useFinanceState, useLedgerState } from "../context/FinanceContext.jsx";
 import { TransactionItem, TransferItem } from "../components/finance/cards.jsx";
 import { TransferForm } from "../components/finance/TransferForm.jsx";
 import { TransactionForm } from "../components/finance/TransactionForm.jsx";
@@ -13,6 +13,7 @@ import { showToast } from "../components/DataStatus.jsx";
 
 export default function Movimientos() {
   const state = useFinanceState();
+  const ledger = useLedgerState();
   const dispatch = useFinanceDispatch();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -32,14 +33,19 @@ export default function Movimientos() {
   function cerrarNuevo() { setModalOpen(false); setTransferOpen(false); setRecurringOpen(false); if (params.get("nuevo")) setParams({}, { replace: true }); }
   const accountName = (id) => state.accounts.find((account) => account.id === id)?.name || "Cuenta eliminada";
   function eliminarTraspaso(item) {
-    if (!window.confirm(`¿Eliminar el traspaso de ${fmtBs(item.amount, state.profile.currency)} de ${accountName(item.fromAccountId)} a ${accountName(item.toAccountId)}? Los saldos de ambas cuentas se revertirán.`)) return false;
+    if (!window.confirm(`¿Eliminar el traspaso de ${nativeText(item, state.profile.currency)} de ${accountName(item.fromAccountId)} a ${accountName(item.toAccountId)}? Los saldos de ambas cuentas se revertirán.`)) return false;
     dispatch({ type: "DELETE_TRANSFER", payload: item.transferGroupId });
     return true;
   }
 
+  // Al ver una sola cuenta en dólares, el neto del día también va en dólares.
+  const dollarView = state.accounts.find((account) => account.id === filtroCuenta)?.nativeBalance != null;
   const grouped = orden === "reciente" || orden === "antiguo";
   // Borrar no pide confirmación: el aviso permite deshacerlo (vuelve igual, con su id).
-  function eliminar(transaction) {
+  // Se guarda y se restaura el movimiento del libro, en la moneda de su cuenta.
+  const inLedger = (transaction) => ledger.transactions.find((item) => item.id === transaction.id) || transaction;
+  function eliminar(shown) {
+    const transaction = inLedger(shown);
     dispatch({ type: "DELETE_TRANSACTION", payload: transaction.id });
     showToast({
       text: `“${transaction.description}” eliminado`,
@@ -81,13 +87,13 @@ export default function Movimientos() {
       </Card>
       {movimientosFiltrados.length === 0
         ? <EmptyMovements filtered={state.transactions.length > 0} onClear={() => { setBusqueda(""); setFiltroCategoria("todas"); setFiltroCuenta("todas"); }} onNew={() => abrirNuevo("gasto")} />
-        : <Card className="!py-2">{(grouped ? groupByDay(movimientosFiltrados) : [{ key: "all", items: movimientosFiltrados }]).map((group) => <section key={group.key} aria-label={group.label} className="stagger">
-            {group.label ? <div className="sticky top-[52px] md:top-0 z-10 -mx-5 px-5 py-2 bg-paper/95 backdrop-blur flex items-center justify-between border-b border-line/70 first:mt-0 mt-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft first-letter:uppercase">{group.label}</h2><span className={`text-xs tabular-nums ${group.net >= 0 ? "text-teal" : "text-ink-soft"}`}>{group.net >= 0 ? "+" : "−"} {fmtBs(Math.abs(group.net), state.profile.currency)}</span></div> : null}
-            {group.items.map((transaction) => transaction.type === "transferencia" ? <TransferItem key={transaction.id} tx={transaction} showDate={!grouped} currency={state.profile.currency} fromName={accountName(transaction.fromAccountId)} toName={accountName(transaction.toAccountId)} perspective={transaction.perspective} onOpen={transaction.transferGroupId ? () => setViewingTransfer(transaction) : null} onDelete={transaction.transferGroupId ? () => eliminarTraspaso(transaction) : null} /> : <TransactionItem key={transaction.id} tx={transaction} showDate={!grouped} category={state.categories.find((category) => category.id === transaction.category)} categoryName={state.categories.find((category) => category.id === transaction.category)?.name || (transaction.type === "ajuste" ? "Ajuste de saldo" : transaction.category)} accountName={state.accounts.find((account) => account.id === transaction.accountId)?.name || "Cuenta eliminada"} currency={state.profile.currency} onEdit={!transaction.generated ? () => setEditing(transaction) : null} onDelete={!transaction.generated ? () => eliminar(transaction) : null} />)}
+        : <Card className="!py-2">{(grouped ? groupByDay(movimientosFiltrados, dollarView) : [{ key: "all", items: movimientosFiltrados }]).map((group) => <section key={group.key} aria-label={group.label} className="stagger">
+            {group.label ? <div className="sticky top-[52px] md:top-0 z-10 -mx-5 px-5 py-2 bg-paper/95 backdrop-blur flex items-center justify-between border-b border-line/70 first:mt-0 mt-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft first-letter:uppercase">{group.label}</h2><span className={`text-xs tabular-nums ${group.net >= 0 ? "text-teal" : "text-ink-soft"}`}>{group.net >= 0 ? "+" : "−"} {fmtBs(Math.abs(group.net), dollarView ? "USD" : state.profile.currency)}</span></div> : null}
+            {group.items.map((transaction) => transaction.type === "transferencia" ? <TransferItem key={transaction.id} tx={transaction} showDate={!grouped} currency={state.profile.currency} fromName={accountName(transaction.fromAccountId)} toName={accountName(transaction.toAccountId)} perspective={transaction.perspective} onOpen={transaction.transferGroupId ? () => setViewingTransfer(transaction) : null} onDelete={transaction.transferGroupId ? () => eliminarTraspaso(transaction) : null} /> : <TransactionItem key={transaction.id} tx={transaction} showDate={!grouped} category={state.categories.find((category) => category.id === transaction.category)} categoryName={state.categories.find((category) => category.id === transaction.category)?.name || (transaction.type === "ajuste" ? "Ajuste de saldo" : transaction.category)} accountName={state.accounts.find((account) => account.id === transaction.accountId)?.name || "Cuenta eliminada"} currency={state.profile.currency} onEdit={!transaction.generated ? () => setEditing(inLedger(transaction)) : null} onDelete={!transaction.generated ? () => eliminar(transaction) : null} />)}
           </section>)}</Card>}
       <Modal open={modalOpen} onClose={cerrarNuevo} title="Nuevo movimiento"><TransactionForm key={movementType} initialType={movementType} onSuccess={cerrarNuevo} /></Modal>
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Editar ${editing?.description || "movimiento"}`}><TransactionForm key={editing?.id} transaction={editing} onSuccess={() => setEditing(null)} />{editing ? <div className="mt-3 border-t border-line pt-3"><Button variant="ghost" className="w-full text-brick hover:text-brick" onClick={() => { if (eliminar(editing)) setEditing(null); }}><Trash2 size={16} aria-hidden="true" />Eliminar movimiento</Button></div> : null}</Modal>
-      <Modal open={transferOpen} onClose={cerrarNuevo} title="Traspaso entre cuentas"><TransferForm onSuccess={cerrarNuevo} initialToAccountId={params.get("hacia")} /></Modal>
+      <Modal open={transferOpen} onClose={cerrarNuevo} title="Traspaso entre cuentas"><TransferForm onSuccess={cerrarNuevo} initialFromAccountId={params.get("desde")} initialToAccountId={params.get("hacia")} /></Modal>
       <Modal open={Boolean(viewingTransfer)} onClose={() => setViewingTransfer(null)} title="Traspaso">{viewingTransfer ? <TransferDetail item={viewingTransfer} currency={state.profile.currency} fromName={accountName(viewingTransfer.fromAccountId)} toName={accountName(viewingTransfer.toAccountId)} onDelete={() => { if (eliminarTraspaso(viewingTransfer)) setViewingTransfer(null); }} /> : null}</Modal>
       <Modal open={recurringOpen} onClose={cerrarNuevo} title="Ingresos y gastos recurrentes"><RecurringManager /></Modal>
       <SectionGuide section="movements" />
@@ -112,7 +118,7 @@ function collapseTransfers(list, accountFilter, allTransactions) {
     const legs = legsByGroup.get(transaction.transferGroupId) || [transaction];
     const outgoing = legs.find((leg) => Number(leg.balanceDelta) < 0);
     const incoming = legs.find((leg) => Number(leg.balanceDelta) > 0);
-    const route = { fromAccountId: outgoing?.accountId, toAccountId: incoming?.accountId };
+    const route = { fromAccountId: outgoing?.accountId, toAccountId: incoming?.accountId, receivedDollars: outgoing?.nativeAmount == null ? incoming?.nativeAmount : null };
     if (accountFilter !== "todas") {
       result.push({ ...transaction, ...route, perspective: Number(transaction.balanceDelta) < 0 ? "out" : "in" });
       continue;
@@ -124,10 +130,13 @@ function collapseTransfers(list, accountFilter, allTransactions) {
   return result;
 }
 
+const nativeText = (item, currency) => (item.nativeAmount != null ? fmtBs(item.nativeAmount, "USD") : fmtBs(item.amount, currency));
+
 function TransferDetail({ item, currency, fromName, toName, onDelete }) {
   return <div className="flex flex-col gap-4">
     <div className="rounded-xl bg-paper-raised/70 p-4 text-center">
-      <p className="font-display text-3xl font-semibold tabular-nums">{fmtBs(item.amount, currency)}</p>
+      <p className="font-display text-3xl font-semibold tabular-nums">{nativeText(item, currency)}</p>
+      {item.nativeAmount != null ? <p className="text-sm text-ink-soft tabular-nums">{fmtBs(item.amount, currency)}</p> : item.receivedDollars ? <p className="text-sm text-ink-soft tabular-nums">Llegaron {fmtBs(item.receivedDollars, "USD")}, a {fmtBs(item.amount / item.receivedDollars, currency)} por dólar</p> : null}
       <p className="mt-2 text-sm"><strong>{fromName}</strong> <span className="text-ink-soft">→</span> <strong>{toName}</strong></p>
       <p className="mt-1 text-xs text-ink-soft">{new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${String(item.date).slice(0, 10)}T12:00:00`))}</p>
     </div>
@@ -138,7 +147,7 @@ function TransferDetail({ item, currency, fromName, toName, onDelete }) {
 }
 
 // Agrupa por día con etiqueta amigable y saldo neto del día.
-function groupByDay(transactions) {
+function groupByDay(transactions, inDollars = false) {
   const today = localDateString();
   const yesterday = localDateString(new Date(Date.now() - 86400000));
   const groups = [];
@@ -151,7 +160,7 @@ function groupByDay(transactions) {
       groups.push(group);
     }
     group.items.push(transaction);
-    group.net += transaction.netDelta ?? getTransactionBalanceDelta(transaction);
+    group.net += transaction.netDelta ?? (inDollars && transaction.nativeAmount != null ? Math.sign(getTransactionBalanceDelta(transaction)) * transaction.nativeAmount : getTransactionBalanceDelta(transaction));
   }
   return groups;
 }

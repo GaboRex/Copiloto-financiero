@@ -11,6 +11,11 @@ const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 // Un valor muy alejado del resto es un error de lectura, no una ganga.
 const MAX_DEVIATION = 0.2;
 
+const HISTORY_DAYS = 31;
+
+const round = (value) => Math.round(value * 10000) / 10000;
+const dayOf = (at) => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(at);
+
 const toRate = (text) => {
   const value = Number(text);
   return String(text ?? "").trim() !== "" && Number.isFinite(value) && value > 0 ? value : null;
@@ -41,6 +46,15 @@ export function parseDollarRates(csv) {
 
   const isBank = (row) => row.name !== "BCB" && row.name !== "Parallel";
   const times = [...readings.keys()].sort((a, b) => b - a);
+  // Valor de compra de cada día (la última lectura), para saber cuánto cambió.
+  const history = [];
+  for (const at of times) {
+    const day = dayOf(at);
+    if (history.at(-1)?.day === day) continue;
+    const buys = readings.get(at).filter((row) => isBank(row) && row.sell != null && row.buy != null && row.buy <= row.sell).map((row) => row.buy);
+    if (buys.length) history.push({ day, buy: round(median(buys)) });
+    if (history.length >= HISTORY_DAYS) break;
+  }
   for (const at of times) {
     const rows = readings.get(at);
     const quoted = rows.filter((row) => isBank(row) && row.sell != null && row.buy != null && row.buy <= row.sell);
@@ -60,12 +74,27 @@ export function parseDollarRates(csv) {
     return {
       at,
       banks,
+      history,
       missing: missing.sort((a, b) => a.localeCompare(b, "es")),
       official: rows.find((row) => row.name === "BCB")?.official ?? null,
       parallel: parallel?.buy != null && parallel.sell != null ? { buy: parallel.buy, sell: parallel.sell } : null,
     };
   }
   return null;
+}
+
+// Cambio de referencia: el banco del medio, no el mejor ni el peor. `buy` es lo que te
+// pagarían por tus dólares (con eso se valoran tus cuentas) y `sell` lo que te cobrarían.
+export function typicalRates(banks) {
+  if (!banks?.length) return null;
+  return { buy: round(median(banks.map((bank) => bank.buy))), sell: round(median(banks.map((bank) => bank.sell))) };
+}
+
+// Valor de compra de hace `days` días (o el más cercano anterior), o null si no hay historial.
+export function buyRateDaysAgo(rates, days = 7) {
+  if (!rates?.history?.length) return null;
+  const target = dayOf(rates.at - days * 86400000);
+  return rates.history.find((entry) => entry.day <= target)?.buy ?? null;
 }
 
 // Dónde conviene comprar (venta más baja) y dónde vender (compra más alta), con empates.

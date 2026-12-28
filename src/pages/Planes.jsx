@@ -3,6 +3,7 @@ import { BudgetsPanel } from "../components/budgets/BudgetsPanel.jsx";
 import { SavingsPlans } from "../components/plans/SavingsPlans.jsx";
 import { useSearchParams } from "react-router-dom";
 import { CalendarRange, Landmark, PiggyBank, Plus } from "lucide-react";
+import { baseCurrency, isDollarAccount } from "../services/financial/currency.js";
 import { isSpendingAccount } from "../services/financial/ledger.js";
 import { useFinanceState, useFinanceDispatch } from "../context/FinanceContext.jsx";
 import { Card, Button, Modal, Field, Input } from "../components/ui/primitives.jsx";
@@ -95,6 +96,8 @@ function Deudas() {
   const [payAmount, setPayAmount] = useState("");
   const [payAccountId, setPayAccountId] = useState("");
 
+  // Las deudas están en la moneda principal; para pagar con dólares, primero se cambian con un traspaso.
+  const payingAccounts = state.accounts.filter((account) => isSpendingAccount(account) && !isDollarAccount(account, baseCurrency(state)));
   const totalCuotas = getTotalDebtInstallments(state);
   const creditCards = state.accounts.filter((account) => account.type === "tarjeta_credito" && Number(account.balance) < 0);
   const comparacion = simDebt && extra ? compareExtraPayment(simDebt, Number(extra)) : null;
@@ -153,7 +156,7 @@ function Deudas() {
             onPay={() => {
               setPayDebt(d);
               setPayAmount("");
-              setPayAccountId(state.accounts.find(isSpendingAccount)?.id || "");
+              setPayAccountId(payingAccounts[0]?.id || "");
             }}
             onSimulate={() => {
               setSimDebt(d);
@@ -181,7 +184,7 @@ function Deudas() {
               onChange={(e) => setPayAccountId(e.target.value)}
             >
               <option value="">Selecciona una cuenta</option>
-              {state.accounts.filter(isSpendingAccount).map((a) => (
+              {payingAccounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </select>

@@ -1,32 +1,8 @@
 import React from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Car, CircleAlert, CircleDollarSign, Clapperboard, GraduationCap, HeartPulse, Home, Landmark, Lightbulb, MoreHorizontal, PiggyBank, Pencil, Scale, ShoppingBag, Sparkles, Trash2, TriangleAlert, Utensils, Wallet } from "lucide-react";
 import { fmtBs, fmtFecha, fmtPct } from "../../services/financial/format.js";
-import { isSavingsAccount } from "../../services/financial/ledger.js";
 import { ProgressBar, Badge, IconButton } from "../ui/primitives.jsx";
 import { goalProgress, estimateGoalCompletion, getMonthlyNeeded } from "../../services/financial/goals.js";
-
-export function AccountCard({ account, currency = account.currency, onDelete, onEdit, onTransfer, monthSpending = 0, planName = null }) {
-  const isCard = account.type === "tarjeta_credito";
-  const isSavings = isSavingsAccount(account);
-  const isNegative = !isCard && Number(account.balance) < 0;
-  return (
-    <div className="border border-line rounded-lg p-4 flex flex-col gap-1 bg-paper transition duration-200 hover:shadow-card hover:border-line-strong/50">
-      <div className="flex items-center justify-between">
-        <span className="flex min-w-0 items-center gap-2 font-medium text-sm">{isSavings ? <PiggyBank size={17} aria-hidden="true" className="shrink-0 text-teal" /> : null}{account.name}</span>
-        <div className="flex -mr-2">{onEdit ? <IconButton onClick={onEdit} label={`Editar ${account.name}`}><Pencil size={16} aria-hidden="true" /></IconButton> : null}{onDelete ? <IconButton onClick={onDelete} tone="danger" label={`Eliminar ${account.name}`}><Trash2 size={16} aria-hidden="true" /></IconButton> : null}</div>
-      </div>
-      <div className={`font-display text-xl font-semibold ${isCard || isNegative ? "text-brick" : "text-teal"}`}>
-        {fmtBs(isCard ? Math.abs(account.balance) : account.balance, currency)}
-      </div>
-      <div className="text-ink-soft text-xs">{isCard ? "Saldo utilizado" : isSavings ? "Ahorrado" : isNegative ? "Saldo en negativo" : "Saldo"}</div>
-      {isCard ? <div className="text-ink-soft text-xs">Pago mínimo: {account.minimumPayment ? fmtBs(account.minimumPayment, currency) : "Por completar"} · Día de pago: {account.paymentDay || "Por completar"}</div> : null}
-      <div className="mt-2 pt-2 border-t border-dotted border-line flex items-center justify-between gap-2 text-xs">
-        {isSavings ? <span className="text-ink-soft">{planName ? `Plan: ${planName}` : "Suma con un traspaso en Movimientos"}</span> : <span className="text-ink-soft">Gastado este mes: <strong className="text-ink tabular-nums">{fmtBs(monthSpending, currency)}</strong></span>}
-        {onTransfer ? <button type="button" onClick={onTransfer} className="-mr-1 inline-flex items-center gap-1 rounded px-1.5 min-h-[32px] font-medium text-teal hover:bg-teal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" aria-label={`Traspasar desde ${account.name}`}><ArrowLeftRight size={13} aria-hidden="true" />Traspasar</button> : null}
-      </div>
-    </div>
-  );
-}
 
 const CATEGORY_ICONS = {
   vivienda: Home, alimentacion: Utensils, transporte: Car, servicios: Lightbulb, salud: HeartPulse,
@@ -40,6 +16,16 @@ export function CategoryIcon({ category, type, size = 17 }) {
   const color = category?.color || (type === "ingreso" ? "#1F5C56" : "#7A6A53");
   return <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ backgroundColor: `${color}1f`, color }}>
     <Icon size={size} strokeWidth={2} />
+  </span>;
+}
+
+// En una cuenta en dólares manda el monto en dólares; debajo va lo que suma en tus totales.
+function TxAmount({ tx, currency, sign = "", received = false, className = "" }) {
+  const native = tx.nativeAmount != null;
+  return <span className={`shrink-0 text-right font-semibold tabular-nums ${className}`}>
+    {sign}{native ? fmtBs(tx.nativeAmount, "USD") : fmtBs(tx.amount, currency)}
+    {native && tx.amount > 0 ? <span className="block text-xs font-normal text-ink-soft">{fmtBs(tx.amount, currency)}</span>
+      : received && tx.receivedDollars ? <span className="block text-xs font-normal text-ink-soft">{fmtBs(tx.receivedDollars, "USD")}</span> : null}
   </span>;
 }
 
@@ -58,7 +44,7 @@ export function TransferItem({ tx, fromName, toName, currency = "BOB", perspecti
           <span className="block truncate font-medium text-ink">{tx.description}</span>
           <span className="block text-ink-soft text-xs truncate">Traspaso · {fromName} → {toName}{showDate ? ` · ${fmtFecha(tx.date)}` : ""}</span>
         </span>
-        <span className={`shrink-0 font-semibold tabular-nums ${amountClass}`}>{sign}{fmtBs(tx.amount, currency)}</span>
+        <TxAmount tx={tx} currency={currency} sign={sign} received={perspective === "pair"} className={amountClass} />
       </Main>
       {onDelete ? <IconButton onClick={onDelete} tone="danger" label={`Eliminar traspaso ${tx.description}`} className="hidden sm:inline-grid sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100"><Trash2 size={16} aria-hidden="true" /></IconButton> : null}
     </div>
@@ -80,9 +66,7 @@ export function TransactionItem({ tx, category, categoryName, accountName, curre
           </span>
           {tx.generated ? <Badge level="neutral">{tx.origin === "initial_balance" ? "Generado al crear la cuenta" : "Movimiento generado"}</Badge> : null}
         </span>
-        <span className={`shrink-0 font-semibold tabular-nums ${isIngreso ? "text-teal" : "text-ink"}`}>
-          {isIngreso ? "+" : "−"} {fmtBs(tx.amount, currency)}
-        </span>
+        <TxAmount tx={tx} currency={currency} sign={isIngreso ? "+ " : "− "} className={isIngreso ? "text-teal" : "text-ink"} />
       </Main>
       {onEdit ? <IconButton onClick={onEdit} label={`Editar ${tx.description}`} className="hidden sm:inline-grid sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100" tabIndex={-1}><Pencil size={16} aria-hidden="true" /></IconButton> : null}
       {onDelete ? <IconButton onClick={onDelete} tone="danger" label={`Eliminar ${tx.description}`} className="hidden sm:inline-grid sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100"><Trash2 size={16} aria-hidden="true" /></IconButton> : null}
